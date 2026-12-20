@@ -36,8 +36,8 @@ button:disabled{cursor:not-allowed;opacity:.5}
 #summary-note{margin-bottom:18px;min-height:1.3em}
 label{display:block;font-weight:700;font-size:.88rem;margin-bottom:6px}
 .filename-field{display:flex;align-items:center;border:1px solid #aeb9c5;border-radius:8px;min-width:0;background:#fff}
-.filename-field input{width:100%;min-width:0;border:0;border-radius:8px 0 0 8px;padding:11px;color:var(--ink);background:#fff}
-.filename-field>span{padding-right:12px;color:var(--muted)}
+.filename-field input{flex:1;min-width:0;border:0;border-radius:8px 0 0 8px;padding:11px;color:var(--ink);background:#fff}
+.filename-field>span{flex:none;white-space:nowrap;padding-right:12px;color:var(--muted)}
 .name-preview{margin-top:6px;overflow-wrap:anywhere}
 .notice{font-size:.86rem;background:#fff3d9;border:1px solid #dec28c;color:#6c4706;border-radius:8px;padding:11px;margin:12px 0}
 .merge{width:100%;margin-top:19px;min-height:52px}

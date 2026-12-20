@@ -69,6 +69,15 @@ async function layout(page, capture) {
       document.documentElement.scrollWidth <= document.documentElement.clientWidth
     );
     assert.ok(fits, page.url() + " overflows at " + width + "px");
+    if (capture === "merge") {
+      const suffix = page.locator(".filename-field > span");
+      const singleLine = await suffix.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getClientRects().length === 1;
+      });
+      assert.ok(singleLine, ".pdf wraps at " + width + "px");
+    }
     if (capture && (width === 1280 || (capture === "home" && width === 375))) {
       await page.screenshot({
         path: path.join(results, capture + "-" + width + ".png"),
