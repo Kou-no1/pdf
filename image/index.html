@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="PDFを端末内でPNG・JPEGに変換。画質・ページ・余白を選び、画像やZIPで保存できます。">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/ https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js 'wasm-unsafe-eval'; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' blob: data:; font-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>PDFを画像に | PDF道具箱</title>
 <link rel="icon" href="../assets/seed.svg">
 <link rel="stylesheet" href="../shared.css">
@@ -79,12 +79,24 @@
   <progress id="progress" aria-label="変換・保存の進み具合" value="0" max="1" hidden></progress><p id="status" role="status" aria-live="polite">PDFを選択してください。</p>
 </section>
 <section id="results" class="panel" hidden aria-labelledby="resultTitle">
-  <h2 id="resultTitle"><span class="step">03</span>画像を保存</h2>
+  <h2 id="resultTitle" tabindex="-1"><span class="step">03</span>画像を保存</h2>
   <p id="resultSettings" class="muted"></p>
   <div class="resultbar"><div><strong id="count"></strong><p id="size" class="fine"></p></div><div class="resultactions"><button id="all" class="secondary" type="button">すべて解除</button><button id="download" class="primary" type="button">ZIPで保存</button></div></div>
   <div id="grid" class="grid"></div>
 </section>
 <p class="fine">大きな用紙は端末保護のため解像度を自動調整します。dpiは描画解像度であり、画像の印刷設定値とは限りません。</p>
+<dialog id="unlock" aria-labelledby="unlockTitle" aria-describedby="unlockHint">
+  <form id="unlockForm" autocomplete="off">
+    <h2 id="unlockTitle">保護されたPDFを開く</h2>
+    <p id="unlockHint"></p>
+    <label for="password">パスワード</label>
+    <input type="password" id="password" autocomplete="off" required autofocus>
+    <div class="dialogactions">
+      <button type="button" class="secondary" id="dismiss">キャンセル</button>
+      <button type="submit" class="primary">開く</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="preview"><div class="dialoghead"><strong id="previewTitle"></strong><button class="secondary" id="closePreview" type="button">閉じる</button></div><img id="previewImage" alt=""><div class="dialogactions"><button id="previewSave" class="primary" type="button">画像を保存</button></div></dialog>
 </main>
 <footer class="credit">© 2026 まなびたね</footer>

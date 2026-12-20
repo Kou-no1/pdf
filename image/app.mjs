@@ -12,6 +12,8 @@ function zipEngine(){
   if(window.JSZip)return Promise.resolve(window.JSZip);
   if(!zipPromise)zipPromise=new Promise((resolve,reject)=>{
     const script=document.createElement("script");
+    script.crossOrigin="anonymous";
+    script.integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG";
     script.src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
     script.onload=()=>window.JSZip?resolve(window.JSZip):reject(Error("ZIP library unavailable"));
     script.onerror=()=>{script.remove();reject(Error("ZIP library unavailable"))};
@@ -79,12 +81,30 @@ async function openFile(file){
     if(S.cancelled)return;
     const task=lib.getDocument({data,cMapUrl:CDN+"cmaps/",cMapPacked:true,standardFontDataUrl:CDN+"standard_fonts/",iccUrl:CDN+"iccs/",wasmUrl:CDN+"wasm/",isEvalSupported:false,disableWorkerRendering:true});
     S.loading=task;
+    const dialog=$("unlock"), input=$("password"), form=$("unlockForm");
     task.onPassword=(submit,reason)=>{
-      if(S.cancelled)return;
-      const promptText=reason===lib.PasswordResponses.INCORRECT_PASSWORD?"パスワードが違います。もう一度入力してください。":"このPDFのパスワードを入力してください。";
-      const pass=window.prompt(promptText);
-      if(pass===null){S.cancelled=true;void task.destroy().catch(()=>{});return}
-      submit(pass);
+      if(S.cancelled||task!==S.loading)return;
+      $("unlockHint").textContent=reason===lib.PasswordResponses.INCORRECT_PASSWORD
+        ?"パスワードが違います。もう一度入力してください。":"このPDFのパスワードを入力してください。";
+      const finish=()=>{
+        input.value="";
+        form.onsubmit=dialog.oncancel=$("dismiss").onclick=null;
+        dialog.close();
+      };
+      dialog.oncancel=$("dismiss").onclick=event=>{
+        event.preventDefault();
+        finish();
+        $("cancel").click();
+      };
+      form.onsubmit=event=>{
+        event.preventDefault();
+        const value=input.value;
+        finish();
+        submit(value);
+      };
+      input.value="";
+      dialog.showModal();
+      input.focus();
     };
     S.pdf=await task.promise;
     if(S.cancelled){await disposePdf();return}
@@ -96,6 +116,9 @@ async function openFile(file){
     await disposePdf();
     if(!S.cancelled)status("PDFを読み込めません。破損・パスワード・通信状態をご確認ください。",true);
   }finally{
+    $("password").value="";
+    $("unlockForm").onsubmit=$("unlock").oncancel=$("dismiss").onclick=null;
+    if($("unlock").open)$("unlock").close();
     if(S.cancelled){await disposePdf();status("読み込みを中止しました。")}
     progress(0,1,false);S.phase="idle";S.cancelled=false;sync();
   }
@@ -177,6 +200,10 @@ async function convert(){
     if(capped)parts.push("残りは範囲を分けて変換してください。");
     status(parts.join(" "),Boolean(failed.length||capped||!S.pages.length&&!S.cancelled));
     S.phase="idle";S.cancelled=false;sync();
+    if(S.pages.length){
+      $("resultTitle").focus({preventScroll:true});
+      $("resultTitle").scrollIntoView({block:"start"});
+    }
   }
 }
 function addCard(p){
@@ -187,7 +214,7 @@ function addCard(p){
   const label=document.createElement("label");label.className="check";
   const box=document.createElement("input");box.type="checkbox";box.checked=true;label.append(box,document.createTextNode(p.number+"ページ"));
   box.onchange=()=>{p.selected=box.checked;card.classList.toggle("selected",p.selected);updateResults()};p.box=box;p.card=card;
-  const meta=document.createElement("p");meta.className="fine"+(p.limited?" notice":"");meta.textContent=p.w+" × "+p.h+" px · "+bytes(p.blob.size)+(p.limited?" · 約"+p.dpi+" dpi":"");
+  const meta=document.createElement("p");meta.className="fine"+(p.limited?" notice-error":"");meta.textContent=p.w+" × "+p.h+" px · "+bytes(p.blob.size)+(p.limited?" · 約"+p.dpi+" dpi":"");
   const actions=document.createElement("div");actions.className="cardbuttons";
   const saveBtn=document.createElement("button");saveBtn.type="button";saveBtn.className="secondary";saveBtn.textContent="保存";saveBtn.onclick=()=>save(p.blob,p.name);actions.append(saveBtn);
   if(p.blob.type==="image/png"&&navigator.clipboard&&typeof ClipboardItem!=="undefined"){

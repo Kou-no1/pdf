@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="PDFを好きな順番に並べ、端末内で1つのPDFにまとめる無料ツール。">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js; style-src 'self'; connect-src 'none'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'">
@@ -10,7 +10,7 @@
 <link rel="icon" href="../assets/seed.svg">
 <link rel="stylesheet" href="../shared.css">
 <link rel="stylesheet" href="./style.css">
-<script defer src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous"></script>
+<script defer src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI"></script>
 <script defer src="./merge-core.js"></script>
 <script defer src="./app.js"></script>
 </head>
@@ -32,7 +32,7 @@
     <p>2件以上のPDFを、上から順に1つにまとめます。</p>
   </div>
 </div>
-  <noscript><p class="notice">このツールを使うにはJavaScriptを有効にしてください。</p></noscript>
+  <noscript><p class="notice-warn">このツールを使うにはJavaScriptを有効にしてください。</p></noscript>
   <section class="panel source" aria-labelledby="source-heading">
     <div class="section-head">
       <h2 id="source-heading"><span class="step">01</span>PDFを追加する</h2>
@@ -44,7 +44,7 @@
       <input type="file" id="file-input" accept=".pdf,application/pdf" multiple hidden disabled>
     </div>
     <p class="privacy-note">PDFは送信しません。処理プログラムの読み込みにはインターネット接続が必要です。</p>
-    <p id="load-error" class="notice" role="alert" hidden>連結機能を読み込めませんでした。ネット接続を確認して再読み込みしてください。</p>
+    <p id="load-error" class="notice-warn" role="alert" hidden>連結機能を読み込めませんでした。ネット接続を確認して再読み込みしてください。</p>
     <button type="button" id="reload" class="btn secondary" hidden>ページを再読み込み</button>
   </section>
   <div class="workspace">
@@ -77,7 +77,7 @@
       <label for="output-name">保存ファイル名</label>
       <div class="filename-field"><input type="text" id="output-name" value="merged" maxlength="180" autocomplete="off" spellcheck="false"><span>.pdf</span></div>
       <p class="muted name-preview">保存名：<span id="name-preview">merged.pdf</span></p>
-      <p id="size-warning" class="notice" hidden>入力容量が100 MB以上です。端末によってはメモリ不足になることがあります。</p>
+      <p id="size-warning" class="notice-warn" hidden>入力容量が100 MB以上です。端末によってはメモリ不足になることがあります。</p>
       <button type="button" class="btn primary merge" id="merge" disabled>PDFを結合する</button>
       <progress id="progress" max="1" value="0" aria-label="PDF処理の進捗" hidden></progress>
       <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true">PDFを2件以上追加してください。</p>

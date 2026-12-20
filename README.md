@@ -21,12 +21,12 @@
 
     python -m http.server 8000 --bind 127.0.0.1
 
-テストはNode.js 24とChromiumを使用します。
+テストはNode.js 24、Chromium、WebKitを使用します。
 
     npm install --ignore-scripts
     npm test
-    npx playwright install chromium
-    npm run test:browser
+    npx playwright install --with-deps chromium webkit
+    LC_ALL=C.UTF-8 npm run test:browser
 
 ブラウザーテストでは /pdf/ 配下で4画面を表示し、幅320・375・768・1280px、ページ遷移、画像・ZIPの保存、結合したPDFのページ順・回転、異常ファイルの扱い、Wordのリンク先を確認します。CDNへのリクエストには同じ版のnpmパッケージで応答し、合成PDFのみを使用します。外部サイトの稼働・Word変換精度・実際のCDN接続はテスト対象外です。画面キャプチャーは test-results/ に出力します。
 
@@ -37,3 +37,7 @@
 - [Word → PDF](https://github.com/Kou-no1/docx2pdf) は既存サービスを継続利用。サーバーの変更や再デプロイは不要です。
 
 元のリポジトリとは自動同期しません。PDFからWordへの変換、分割などはこの段階には含みません。
+
+PDF連結くん v2.1.0 のオフライン単体HTML版（`build:offline`）は、この道具箱には移植していません。
+移植元には、WebKitテスト、キーボード並べ替え、CDN失敗時の復帰、HTML風ファイル名、全削除のテストがありました。初回移植時には含めず、今回これらの観点を道具箱用のブラウザーテストに追加しました。
+オフライン版と移植元のテスト一式を今後どう扱うかは未定（オーナー判断待ち）です。
