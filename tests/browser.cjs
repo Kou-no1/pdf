@@ -114,6 +114,10 @@ async function checkImages(page) {
   assert.equal(png.readUInt32BE(20), 300);
   await page.locator(".thumb").first().click();
   await page.locator("#preview").waitFor();
+  await page.waitForFunction(() => {
+    const img = document.getElementById("previewImage");
+    return img.complete && img.naturalWidth === 600 && img.naturalHeight === 300;
+  });
   await page.locator("#previewImage").evaluate(img => img.decode());
   await page.locator("#closePreview").click();
 
@@ -256,7 +260,7 @@ async function smoke(engine) {
     console.log(engine.name());
     async function setup(options, live = false) {
       const context = await browser.newContext({ ...options, acceptDownloads: true, serviceWorkers: "block" });
-      await context.route("**/*", route => {
+      await context.route(/^https?:/, route => {
         const request = route.request();
         const url = request.url();
         if (request.method() === "GET") {
