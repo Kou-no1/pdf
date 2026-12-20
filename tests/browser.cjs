@@ -78,7 +78,8 @@ async function layout(page, capture) {
       });
       assert.ok(singleLine, ".pdf wraps at " + width + "px");
     }
-    if (capture && width !== 320) {
+    // WebKit injects an inline style on screenshot. Keep CSP active in both engines.
+    if (capture && width !== 320 && page.context().browser().browserType() === chromium) {
       await page.screenshot({
         path: path.join(results, page.context().browser().browserType().name() + "-" + capture + "-" + width + ".png"),
         fullPage: true, caret: "initial"
