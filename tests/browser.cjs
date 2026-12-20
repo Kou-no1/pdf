@@ -275,7 +275,7 @@ async function smoke(engine) {
       });
       await context.exposeFunction("recordViolation", directive => errors.push("CSP " + directive));
       await context.addInitScript(() => {
-        document.addEventListener("securitypolicyviolation", event => window.recordViolation(event.effectiveDirective));
+        document.addEventListener("securitypolicyviolation", event => window.recordViolation(event.effectiveDirective + " " + event.blockedURI.split("?")[0]));
       });
       const page = await context.newPage();
       page.on("pageerror", error => errors.push(error.message));
@@ -298,15 +298,19 @@ async function smoke(engine) {
     }
     for (const width of [375,768]) {
       const touch = await setup({hasTouch:true, viewport:{width,height:900}});
+      let touches = 0;
+      await touch.exposeFunction("countTap", () => { touches++; });
+      await touch.addInitScript(() => document.addEventListener("touchstart", () => window.countTap()));
       await touch.goto(home);
       for (const tool of ["image","merge","word"]) {
         await touch.locator('a[href="./' + tool + '/"]').first().tap();
         await touch.waitForURL(home + tool + "/");
-        assert.ok(await touch.evaluate(() => navigator.maxTouchPoints > 0 &&
-          document.documentElement.scrollWidth <= innerWidth));
+        assert.ok(await touch.evaluate(() => document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth), engine.name() + " " + tool + " " + width);
         await touch.locator(".nav-link").tap();
         await touch.waitForURL(home);
       }
+      assert.ok(touches > 0, engine.name() + " touchstart " + width);
       await touch.context().close();
       assert.deepEqual(errors, []);
     }
