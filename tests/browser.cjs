@@ -81,7 +81,7 @@ async function layout(page, capture) {
     if (capture && width !== 320) {
       await page.screenshot({
         path: path.join(results, page.context().browser().browserType().name() + "-" + capture + "-" + width + ".png"),
-        fullPage: true, animations: "disabled"
+        fullPage: true, caret: "initial"
       });
     }
   }
@@ -279,7 +279,7 @@ async function smoke(engine) {
       });
       await context.exposeFunction("recordViolation", directive => errors.push("CSP " + directive));
       await context.addInitScript(() => {
-        document.addEventListener("securitypolicyviolation", event => window.recordViolation(event.effectiveDirective + " " + event.blockedURI.split("?")[0]));
+        document.addEventListener("securitypolicyviolation", event => window.recordViolation(location.pathname + " " + event.effectiveDirective + " " + event.blockedURI.split("?")[0]));
       });
       const page = await context.newPage();
       page.on("pageerror", error => errors.push(error.message));
@@ -321,10 +321,12 @@ async function smoke(engine) {
     const page = await setup({});
     await page.goto(home);
     await layout(page, "home");
+    assert.deepEqual(errors, []);
     for (const [tool, verify] of Object.entries({ image: checkImages, merge: checkMerge, word: checkWord })) {
       await page.locator('a[href="./' + tool + '/"]').first().click();
       await page.waitForURL(home + tool + "/");
       await layout(page, tool);
+      assert.deepEqual(errors, []);
       await verify(page);
       if (tool === "image") await checkPassword(page);
       if (tool === "merge") await checkOffline(page);
