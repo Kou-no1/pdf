@@ -1,0 +1,8 @@
+.methods { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px }
+.methods p,.methods ol { margin: 14px 0 0; color: var(--muted); font-size: .94rem }
+.methods .warning { background: #fff4df; color: #774115; padding: 14px; border-radius: 10px }
+.methods .primary { width: 100%; margin-top: 18px }
+.methods ol { padding-left: 1.4em }
+.methods li { margin: 10px 0; padding-left: 4px }
+.methods li::marker { font-weight: 800; color: var(--accent) }
+@media (max-width: 780px) { .methods { grid-template-columns: 1fr } }

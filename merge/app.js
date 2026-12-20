@@ -157,6 +157,6 @@
   });
   ui.download.addEventListener("click",()=>say("保存を開始しました。ブラウザーの保存先を確認してください。","success"));
   window.addEventListener("pagehide",event=>{if(!event.persisted)revokeOutput();});
-  if(!available){ui.name.disabled=true;ui.reload.hidden=false;say("PDF処理ライブラリを読み込めませんでした。ネット接続を確認し、再読み込みしてください。","error");return;}
+  if(!available){ui.name.disabled=true;ui.reload.hidden=false;$("load-error").hidden=false;say("PDF処理ライブラリを読み込めませんでした。ネット接続を確認し、再読み込みしてください。","error");return;}
   render();
 })();

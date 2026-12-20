@@ -1,0 +1,119 @@
+:root {
+  color-scheme: light;
+  --bg: #f7f9f6;
+  --ink: #193831;
+  --muted: #4d645e;
+  --line: #d2dfda;
+  --accent: #106956;
+  --soft: #e9f7f0;
+  --paper: #fff;
+  --focus: #175bce;
+  --danger: #ad2d2d;
+  --shadow: 0 3px 0 #1b423409, 0 8px 24px #213d3406;
+}
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.7 "BIZ UDPGothic","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo","Noto Sans CJK JP",system-ui,sans-serif;
+  overflow-wrap: anywhere;
+}
+h1,h2,p { margin: 0 }
+h1,h2 { line-height: 1.4 }
+h1 { font-size: clamp(1.75rem,4vw,2.25rem) }
+h2 { font-size: 1.2rem }
+a { color: inherit; text-decoration: none }
+a:focus-visible,summary:focus-visible,button:focus-visible,input:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 4px;
+}
+.wrap { width: min(1060px, 92%); margin-inline: auto }
+.bar { background: var(--paper); border-bottom: 1px solid var(--line) }
+.bar .wrap,.brand,.nav-link,.tool-title,.title-row { display: flex; align-items: center; gap: 10px }
+.bar .wrap { justify-content: space-between; min-height: 72px }
+.brand { font-size: 1.16rem; font-weight: 800; letter-spacing: .04em; min-height: 44px; gap: 6px }
+.nav-link {
+  min-height: 44px;
+  font-size: .9rem;
+  font-weight: 700;
+  color: var(--accent);
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  gap: 7px;
+}
+.nav-link:hover { background: var(--soft) }
+.nav-link svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #16614c;
+  background: #e5f6ed;
+  font-size: .79rem;
+  line-height: 1.55;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 7px;
+}
+.badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor }
+.badge.remote { background: #fff0d6; color: #854510 }
+.credit { text-align: center; font-size: .81rem; padding: 32px 0; color: var(--muted) }
+.tool-title { gap: 20px; margin-block: 32px 24px }
+.tool-title img { width: 82px; height: auto }
+.title-row { flex-wrap: wrap; gap: 8px 18px }
+.tool-title p { color: var(--muted); margin-top: 5px }
+.panel {
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  padding: clamp(16px, 3vw, 26px);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+.step { color: var(--accent); font-weight: 800; font-size: .95rem; margin-right: 10px }
+.drop {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 28px 10px;
+  border: 2px dashed #93bfb0;
+  background: #f3faf6;
+  border-radius: 12px;
+  text-align: center;
+}
+.drop.over,.drop.dragover { border-color: var(--accent); background: var(--soft); outline: 2px solid var(--accent) }
+.drop p { font-size: .86rem; color: var(--muted) }
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 11px 20px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: white;
+  border: 1px solid transparent;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.5;
+}
+.primary:hover:not(:disabled) { background: #074e3f }
+.privacy-note { margin-top: 10px; font-size: .82rem; color: var(--muted) }
+@media (max-width: 620px) {
+  .bar .wrap { min-height: 62px }
+  .brand { font-size: 1rem; letter-spacing: 0; gap: 3px }
+  .brand img { width: 27px; height: auto }
+  .nav-link { padding: 6px 10px; font-size: .83rem; gap: 4px }
+  .tool-title { margin: 22px 0 16px; gap: 12px; align-items: flex-start }
+  .tool-title img { width: 54px }
+  .tool-title p { font-size: .9rem; margin-top: 8px }
+  .title-row { gap: 5px 12px }
+  .title-row h1 { font-size: 1.52rem }
+  .badge { font-size: .74rem }
+  h2 { font-size: 1.07rem }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,*::before,*::after { transition: none !important; animation: none !important }
+}
