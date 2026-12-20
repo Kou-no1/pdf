@@ -78,7 +78,7 @@ async function layout(page, capture) {
       });
       assert.ok(singleLine, ".pdf wraps at " + width + "px");
     }
-    if (capture && (width === 1280 || (capture === "home" && width === 375))) {
+    if (capture && width !== 320) {
       await page.screenshot({
         path: path.join(results, capture + "-" + width + ".png"),
         fullPage: true, animations: "disabled"
