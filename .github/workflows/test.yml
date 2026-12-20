@@ -25,6 +25,7 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - run: LC_ALL=C.UTF-8 npm run test:browser
       - name: Render Japanese CID sample via CDN
+        if: always()
         continue-on-error: true
         run: LC_ALL=C.UTF-8 CHECK_JAPANESE=1 npm run test:browser
       - uses: actions/upload-artifact@v4

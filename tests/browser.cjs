@@ -140,8 +140,10 @@ async function checkPassword(page) {
     "JVBERi0xLjMKJeLjz9MKMSAwIG9iago8PAovUHJvZHVjZXIgPDFjNTUzZDZiNWY+Cj4+CmVuZG9iagoyIDAgb2JqCjw8Ci9UeXBlIC9QYWdlcwovQ291bnQgMQovS2lkcyBbIDQgMCBSIF0KPj4KZW5kb2JqCjMgMCBvYmoKPDwKL1R5cGUgL0NhdGFsb2cKL1BhZ2VzIDIgMCBSCj4+CmVuZG9iago0IDAgb2JqCjw8Ci9UeXBlIC9QYWdlCi9SZXNvdXJjZXMgPDwKPj4KL01lZGlhQm94IFsgMC4wIDAuMCAxMDAgMjAwIF0KL1BhcmVudCAyIDAgUgo+PgplbmRvYmoKNSAwIG9iago8PAovViAyCi9SIDMKL0xlbmd0aCAxMjgKL1AgNDI5NDk2NzI5MgovRmlsdGVyIC9TdGFuZGFyZAovTyA8ZDU5YjgxMjJkMzdmOTE4YTNlMDk3ZWRmZWQ2NmNlOWUwYzBlOTQyYTFiMjc5OWRhM2NlOTg1MjNiZWZlZTdlMT4KL1UgPGE4YzU2ZDBkYmY3ZGE5NWQ0Mjg0Y2ViZGRlOTI2OGFjMjhiZjRlNWU0ZTc1OGE0MTY0MDA0ZTU2ZmZmYTAxMDg+Cj4+CmVuZG9iagp4cmVmCjAgNgowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMTUgMDAwMDAgbiAKMDAwMDAwMDA1OSAwMDAwMCBuIAowMDAwMDAwMTE4IDAwMDAwIG4gCjAwMDAwMDAxNjcgMDAwMDAgbiAKMDAwMDAwMDI2MSAwMDAwMCBuIAp0cmFpbGVyCjw8Ci9TaXplIDYKL1Jvb3QgMyAwIFIKL0luZm8gMSAwIFIKL0lEIFsgPDMyNjMzMDM2MzQzNzYxMzMzNTY1NjI2NjM5NjIzNTY1MzczNTMwMzIzMzYzMzg2MjY2MzIzOTYyMzIzOTYyMzg+IDwzMjYzMzAzNjM0Mzc2MTMzMzU2NTYyNjYzOTYyMzU2NTM3MzUzMDMyMzM2MzM4NjI2NjMyMzk2MjMyMzk2MjM4PiBdCi9FbmNyeXB0IDUgMCBSCj4+CnN0YXJ0eHJlZgo0NzYKJSVFT0YK", "base64")};
   const input = page.locator("#password");
   for (const action of ["escape", "cancel", "retry"]) {
+    await page.locator("#choose:enabled").waitFor();
     await page.locator("#file").setInputFiles(protectedPdf);
-    await page.locator('#unlock[open] input[type="password"]:focus').waitFor();
+    await page.locator("#unlock[open], #status.error").first().waitFor();
+    assert.ok(await input.evaluate(el => el.type === "password" && el === document.activeElement), action + " " + await page.locator("#status").textContent());
     await input.fill("incorrect");
     if (action === "retry") {
       await input.press("Enter");
