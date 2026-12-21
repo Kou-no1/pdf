@@ -4,13 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; frame-src https://docx2pdf-c04c.onrender.com; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
-  <meta name="description" content="Word文書をPDFにする方法を選べます。まとめて変換できる外部サービスと、端末のWordで保存する手順を紹介します。">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js; connect-src 'none'; frame-src 'none'; style-src 'self'; img-src 'self' blob:; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Word文書をアップロードせずにPDFに変換します。">
   <title>WordをPDFに | PDF道具箱</title>
   <link rel="icon" href="../assets/seed.svg">
   <link rel="stylesheet" href="../shared.css">
   <link rel="stylesheet" href="./style.css">
-  <script src="./embed.js" defer></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" crossorigin="anonymous" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG"></script>
+  <script defer src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI"></script>
+  <script src="../transfer.js"></script>
+  <script type="module" src="./app.mjs"></script>
 </head>
 <body>
 <header class="bar">
@@ -26,35 +29,33 @@
   <div class="tool-title">
     <img src="../assets/word.svg" width="120" height="96" alt="">
     <div>
-      <div class="title-row"><h1>WordをPDFに</h1><span class="badge remote">外部サイトの利用あり</span></div>
-      <p>変換サイトを利用するか、パソコンのWordで保存します。</p>
+      <div class="title-row"><h1>WordをPDFに</h1><span class="badge">端末内で処理</span></div>
+      <p>文書を送信せず、ページを確認してから保存できます。</p>
     </div>
   </div>
-  <div class="methods">
-    <section class="panel" aria-labelledby="online">
-      <h2 id="online">変換サイトでまとめてPDFにする</h2>
-      <p>DOCX・DOCを1回に10件まで選べます。1件あたり50 MiBまでです。</p>
-      <p>変換サイト側のファイルは完了から1時間で削除されます。無料枠のため、初回のアクセス時に待ち時間が出ることがあります。これらの仕様は変更される場合があります。</p>
-      <p class="warning"><strong>変換時に文書が外部サーバーに送信されます。</strong><br>個人情報や機密情報を含む文書は送信せず、端末のWordで保存してください。</p>
-      <button id="showConverter" class="primary" type="button" hidden>ここで外部変換サイトを開く</button>
-      <a id="external" href="https://docx2pdf-c04c.onrender.com/" target="_blank" rel="noopener noreferrer">変換サイトを開く（別タブ）</a>
-      <p>変換サイトでファイルを選び、変換を開始します。変換後はPDFを開き、文字や改ページのずれがないか確認してください。</p>
-    </section>
-    <section class="panel" aria-labelledby="local">
-      <h2 id="local">端末のWordでPDFにする</h2>
-      <p>名簿や成績表などは、学校のルールに従い、パソコンのWordで保存してください。</p>
-      <ol>
-        <li>文書を開き、「ファイル」から「名前を付けて保存」または「コピーを保存」を選びます。</li>
-        <li>保存先を指定し、ファイルの種類で「PDF」を選びます。</li>
-        <li>「保存」または「エクスポート」を押し、できたPDFを開いて確認します。</li>
-      </ol>
-    </section>
-  </div>
-  <section id="converter" class="panel" tabindex="-1" hidden>
-    <h2>WordをPDFに変換（外部サイト）</h2>
-    <p>この枠内で選んだ文書は外部サーバーに送信されます。個人情報を含む文書は選ばないでください。表示や保存ができない場合は上の別タブのリンクをご利用ください。</p>
-    <div id="frameHost"></div>
-    <button id="closeConverter" class="btn secondary" type="button">変換画面を閉じる</button>
+  <section class="panel">
+    <h2><span class="step">01</span>Word文書を選択</h2>
+    <div class="drop">
+      <input id="file" hidden type="file" accept=".docx" multiple>
+      <button id="choose" class="primary" disabled>DOCXを選択</button>
+      <p>または、ここにドラッグ＆ドロップ</p>
+    </div>
+    <p class="privacy-note">10件・合計50 MiBまで。パスワード保護には非対応です。初回はプログラムの取得に通信が必要です。</p>
+    <p>本文・簡単な表・埋め込み画像を画像形式のPDFにします。文字検索はできません。書式・改ページは変わることがあり、ヘッダーや図形、縦書きなどは再現できません。</p>
+    <details><summary>旧形式のDOCや、元のレイアウトを保ちたいとき</summary>
+      <p>端末のWordで開き、「名前を付けて保存」でPDFを選んでください。DOCXで保存し直すと道具箱でも変換できます。</p>
+    </details>
+    <p role="status" tabindex="-1" id="status"></p>
+    <button id="cancel" class="btn secondary" hidden>中止する</button>
+  </section>
+  <section id="result" class="panel" hidden>
+    <h2 tabindex="-1" id="heading"><span class="step">02</span>仕上がりを確認</h2>
+    <p>原稿と見比べて、文字や表の抜けがないか確認してください。</p>
+    <div id="list"></div>
+    <img id="preview" alt="PDFの仕上がり">
+    <div id="controls"><button id="prev" class="btn secondary">前へ</button><span id="page"></span><button id="forward" class="btn secondary">次へ</button></div>
+    <a class="primary" id="download">PDFを保存</a>
+    <div id="next"></div>
   </section>
 </main>
 <footer class="credit">© 2026 まなびたね</footer>
