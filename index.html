@@ -61,8 +61,8 @@
       <a href="./word/" class="tool document">
         <img src="./assets/word.svg" alt="" width="120" height="96">
         <h2>WordをPDFに</h2>
-        <p>Word文書（DOCX・DOC）をPDFにする方法を選べます。</p>
-        <span class="badge remote">外部サイトの利用あり</span>
+        <p>Word文書（DOCX）を端末内でPDFに変換します。</p>
+        <span class="badge">端末内で処理</span>
       </a>
       <a href="./docx/" class="tool document">
         <img src="./assets/docx.svg" alt="" width="120" height="96">
@@ -91,7 +91,7 @@
     </nav>
     <section class="panel offline">
       <h2>ネットがない場所で使う</h2>
-      <p>接続中に、道具と日本語OCR辞書など約14 MBを保存します。選んだ文書や作業内容は保存しません。WordからPDFへの外部変換には通信が必要です。</p>
+      <p>接続中に、道具と日本語OCR辞書など約14 MBを保存します。選んだ文書や作業内容は保存しません。</p>
       <button class="primary" id="prepare" disabled>オフライン用に保存</button>
       <button class="btn secondary" id="install" hidden>アプリをインストール</button>
       <p role="status" id="offlineState"></p>
@@ -101,12 +101,11 @@
       <h2 id="guide-title">使い方とよくある質問</h2>
       <details>
         <summary>作ったファイルを別の道具で使うには？</summary>
-        <p>保存欄で次の作業を選ぶと、新しいタブに結果を渡します。読み込みが終わるまで元のタブを開いてください。分割したZIPと外部のWord変換は対象外です。</p>
+        <p>保存欄で次の作業を選ぶと、新しいタブに結果を渡します。読み込みが終わるまで元のタブを開いてください。分割したZIPとExcel出力は対象外です。</p>
       </details>
       <details>
         <summary>ファイルはどこで処理されますか？</summary>
-        <p>「WordをPDFに」の外部変換以外の道具は、お使いの端末で処理します。PDFのアップロードはありません。オフライン用に保存するまでは、プログラムやフォントの読み込みに通信が必要です。</p>
-        <p>Wordの変換サイトでは、選んだ文書がサーバーに送信されます。名簿や成績表などは送信せず、端末のWordでPDFにしてください。</p>
+        <p>すべての道具は、お使いの端末で処理します。文書やファイル名のアップロードはありません。オフライン用に保存するまでは、プログラムやフォントの読み込みに通信が必要です。</p>
       </details>
       <details>
         <summary>プリントの一部だけを画像にするには？</summary>

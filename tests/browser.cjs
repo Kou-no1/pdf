@@ -545,20 +545,30 @@ async function verticalScan(page) {
 
 
 async function checkWord(page) {
-  const link = page.locator('a[href="https://docx2pdf-c04c.onrender.com/"]');
-  assert.ok(await link.isVisible());
-  assert.equal(await link.getAttribute("target"), "_blank");
-  const rel = (await link.getAttribute("rel")).split(/\s+/);
-  assert.ok(rel.includes("noopener") && rel.includes("noreferrer"));
-  assert.equal(await page.locator('input[type="file"]').count(), 0);
-  assert.equal(await page.locator("iframe").count(), 0);
-  const url = await link.getAttribute("href");
-  await page.route(url, route => route.fulfill({contentType:"text/html",body:"<h1>Converter</h1>"}));
-  await page.locator("#showConverter").click();
-  await page.frameLocator("iframe").getByText("Converter").waitFor();
-  await page.locator("#closeConverter").click();
-  assert.equal(await page.locator("iframe").count(), 0);
-  await page.unroute(url);
+  assert.equal(await page.locator("iframe,a[href^=https]").count(),0);
+  const zip=new JSZip();
+  zip.file("word/document.xml",`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="urn:rel" xmlns:a="urn:drawing"><w:body>
+    <w:p><w:r><w:t>日本語の学習資料</w:t></w:r></w:p>
+    <w:tbl><w:tr><w:tc><w:p><w:r><w:t>氏名</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>番号</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+    <w:p><w:r><w:br w:type="page"/><w:drawing><a:blip r:embed="i"/></w:drawing><w:drawing><a:blip r:embed="remote"/></w:drawing></w:r></w:p>
+  </w:body></w:document>`);
+  zip.file("word/_rels/document.xml.rels",'<Relationships><Relationship Id="i" Target="media/p.png"/><Relationship Id="remote" TargetMode="External" Target="https://example.invalid/private"/></Relationships>');
+  zip.file("word/media/p.png",await readFile(path.join(root,"assets/icon-192.png")));
+  const input={name:"教材.docx",mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",buffer:await zip.generateAsync({type:"nodebuffer"})};
+  const file=page.locator("#file");
+  await file.setInputFiles([input,{...input,name:"資料.docx"}]);
+  await page.locator("#result").waitFor();
+  await layout(page,"word-ready");
+  assert.equal(await page.locator("#list button").count(),2);
+  await page.locator("#forward").click();
+  assert.match(await page.locator("#page").textContent(),/2 \/ 2/);
+  await page.locator("#list button").last().click();
+  const pdf=await PDFDocument.load(await download(page,page.locator("#download"),"資料.pdf"));
+  assert.equal(pdf.getPageCount(),2);
+  await file.setInputFiles({...input,name:"旧形式.doc"});
+  assert.ok(await page.locator("#result").isHidden());
+  await file.setInputFiles({...input,buffer:Buffer.from("broken")});
+  await page.getByText(/変換できません/).waitFor();
 }
 
 async function checkOffline(page) {
@@ -689,7 +699,8 @@ async function smoke(engine) {
       for (const tool of ["image","merge","word","pages","photos","print","mark","excel","docx"]) {
         await app.goto(home+tool+"/");
         await app.locator("h1").waitFor();
-        if (tool!=="word") await app.locator("#choose:enabled").waitFor();
+        await app.locator("#choose:enabled").waitFor();
+        if (tool==="word") await checkWord(app);
       }
       await checkDocx(app);
       await checkOCR(app);
