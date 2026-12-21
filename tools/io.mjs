@@ -95,7 +95,10 @@ export function setup(tool, initialize) {
   $("choose").disabled = false;
   $("choose").onclick = () => $("file").click();
   $("file").onchange = e => { load(Array.from(e.target.files)); e.target.value=""; };
-  $("work").addEventListener("input",clear);
+  $("work").addEventListener("input",()=>{
+    if (output) say("設定が変わりました。再作成してください。");
+    clear();
+  });
   $("cancel").onclick = () => controller?.abort();
   window.ondragover = e => e.preventDefault();
   window.ondrop = e => { e.preventDefault(); load(Array.from(e.dataTransfer.files)); };

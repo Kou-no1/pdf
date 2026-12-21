@@ -47,6 +47,7 @@
 <section class="panel" id="work" hidden>
 <h2 tabindex="-1" id="settings"><span class="step">02</span>ページに書き込む</h2>
 <fieldset id="palette"><legend>書き込む内容</legend>
+  <label><input type="radio" name="pen" value="pan">表示を移動</label>
   <label><input type="radio" name="pen" value="circle" checked>赤丸</label>
   <label><input type="radio" name="pen" value="arrow">矢印</label>
   <label><input type="radio" name="pen" value="highlight">蛍光ペン</label>
@@ -61,6 +62,7 @@
 <div class="row"><button id="undo">元に戻す</button><button id="redo">やり直す</button><span id="count"></span></div>
 <div class="row"><button id="prev">前へ</button><strong id="position"></strong><button id="nextPage">次へ</button>
 <label><input type="checkbox" id="zoom">拡大表示</label></div>
+<p class="privacy-note">拡大中は「表示を移動」で原稿を動かし、書き込む道具を選び直してください。</p>
 <div class="viewport" tabindex="0"><canvas id="canvas" aria-label="書き込み用のページ"></canvas></div>
 <p class="notice">黒塗りは隠す範囲より少し広く指定してください。蛍光ペンでは隠せません。全ページを新しい画像にするため、文字検索・リンク・署名は失われます。保存後、全ページを確認してから共有してください。</p>
 <button class="primary" id="make">書き込んだPDFを作成</button>

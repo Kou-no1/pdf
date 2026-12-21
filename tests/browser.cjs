@@ -387,6 +387,29 @@ async function checkOCR(page) {
 }
 
 async function checkPrint(page) {
+  const sample=await PDFDocument.create();
+  const png=await page.evaluate(()=>{
+    const canvas=document.createElement("canvas");
+    canvas.width=900;
+    canvas.height=1200;
+    const ctx=canvas.getContext("2d");
+    ctx.fillStyle="white";
+    ctx.fillRect(0,0,900,1200);
+    for (let i=0;i<900;i++) {
+      ctx.fillStyle="hsl("+i+" 50% 50%)";
+      ctx.fillRect(i,i,1,150);
+    }
+    return canvas.toDataURL();
+  });
+  const img=await sample.embedPng(png);
+  sample.addPage([180,240]).drawImage(img,{width:180,height:240});
+  const input=Buffer.from(await sample.save());
+  await page.locator("#file").setInputFiles({name:"画像.pdf",mimeType:"application/pdf",buffer:input});
+  await page.locator('[value="small"]').check();
+  await page.locator("#make").click();
+  const small=await download(page,page.locator("#download"),"画像_印刷.pdf");
+  assert.ok(small.length<input.length);
+  await page.locator('[value="none"]').check();
   await page.locator("#file").setInputFiles({name:"配布.pdf",mimeType:"application/pdf",buffer:fixture()});
   await page.locator('[value="two"]').check();
   await page.locator("#numbers").check();
@@ -420,6 +443,11 @@ async function checkMark(page) {
   await page.locator("#canvas").waitFor();
   await layout(page,"mark-ready");
   await page.setViewportSize({width:1000,height:1000});
+  await page.locator("#zoom").check();
+  await page.locator('[value="pan"]').check();
+  await page.locator("#canvas").click();
+  assert.ok(await page.locator("#make").isDisabled());
+  await page.locator("#zoom").uncheck();
   for (const pen of ["circle","arrow","highlight","text","black"]) {
     await page.locator('[value="'+pen+'"]').check();
     if (pen==="text") await page.locator("#caption").fill("確認");
@@ -661,7 +689,7 @@ async function smoke(engine) {
       for (const tool of ["image","merge","word","pages","photos","print","mark","excel","docx"]) {
         await app.goto(home+tool+"/");
         await app.locator("h1").waitFor();
-        if (!["word","image"].includes(tool)) await app.locator("#choose:enabled").waitFor();
+        if (tool!=="word") await app.locator("#choose:enabled").waitFor();
       }
       await checkDocx(app);
       await checkOCR(app);

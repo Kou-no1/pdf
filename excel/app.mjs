@@ -130,7 +130,7 @@ $("read").onclick=()=>run(async ({pdf,signal})=>{
 });
 $("make").onclick=()=>run(async ({finish})=>{
   const rows=readCells();
-  check(rows.every(row=>row.every(v=>v.length<=32767)) && rows.flat().join("").length<=2000000,
+  check(rows.every(row=>row.every(v=>v.length<=32767)) && rows.flat().reduce((sum,v)=>sum+v.length,0)<=2000000,
     "文字数が多すぎます。1セル32767文字、全体200万文字までです。");
   const Zip=await zipEngine();
   const data=await workbook(new Zip(),rows).generateAsync({type:"uint8array",compression:"DEFLATE"});

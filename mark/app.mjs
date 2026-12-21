@@ -45,6 +45,11 @@ $("zoom").onchange=()=>canvas.classList.toggle("zoom",$("zoom").checked);
 function hint() {
   const kind=choice("pen");
   $("writing").hidden=kind!=="text";
+  canvas.classList.toggle("pan",kind==="pan");
+  if (kind==="pan") {
+    $("hint").textContent="指やマウスで原稿を移動できます。書き込みは追加されません。";
+    return;
+  }
   $("hint").textContent=kind==="text" ? "文字を入力して、置きたい位置をタップしてください。" :
     kind==="black" ? "隠す部分の左上から右下へ、余裕を持ってドラッグしてください。" :
     "ページの上をドラッグして書き込みます。";
@@ -57,9 +62,18 @@ function point(e) {
   const clamp=v=>Math.max(0,Math.min(1,v));
   return {x:clamp((e.clientX-box.left)/box.width),y:clamp((e.clientY-box.top)/box.height)};
 }
+let pan;
 canvas.onpointerdown=e=>{
   if (drag || e.button!==0 || !e.isPrimary) return;
   const kind=choice("pen"), text=$("caption").value.trim(), size=$("size").valueAsNumber;
+  if (kind==="pan") {
+    if (e.pointerType==="mouse") {
+      const view=canvas.parentElement;
+      pan={id:e.pointerId,x:view.scrollLeft+e.clientX,y:view.scrollTop+e.clientY};
+      canvas.setPointerCapture(e.pointerId);
+    }
+    return;
+  }
   if (kind==="text" && (!text || !Number.isInteger(size) || !$("size").checkValidity())) {
     say("文字と8〜96の整数を入力してください。");
     $("caption").focus();
@@ -72,6 +86,10 @@ canvas.onpointerdown=e=>{
   refresh();
 };
 canvas.onpointermove=e=>{
+  if (pan?.id===e.pointerId) {
+    canvas.parentElement.scrollTo(pan.x-e.clientX,pan.y-e.clientY);
+    return;
+  }
   if (drag?.id!==e.pointerId) return;
   const {x,y}=point(e);
   drag.endX=x;
@@ -90,6 +108,7 @@ canvas.onpointerup=e=>{
   refresh();
 };
 canvas.onlostpointercapture=canvas.onpointercancel=e=>{
+  if (pan?.id===e.pointerId) pan=null;
   if (drag?.id===e.pointerId) { drag=null; refresh(); }
 };
 $("undo").onclick=()=>{ clear(); redo[index].push(marks[index].pop()); refresh(); };

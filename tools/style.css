@@ -24,3 +24,5 @@ td input:focus { outline-offset:-3px }
 #work.busy { opacity:.75 }
 #status { scroll-margin:12px }
 
+#canvas.pan { touch-action:auto; cursor:grab }
+#canvas.pan:active { cursor:grabbing }
