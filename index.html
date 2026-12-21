@@ -4,9 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; manifest-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./assets/icon-192.png">
+  <meta name="theme-color" content="#106956">
+  <script src="./offline.js" defer></script>
   <title>PDF道具箱 | まなびたね</title>
-  <meta name="description" content="PDFをPNG・JPEGに変換、複数のPDFを連結、PDFとWordの相互変換。先生の教材づくりと資料配布に役立つ6つの道具。">
+  <meta name="description" content="PDFをPNG・JPEGに変換、複数のPDFを連結、PDFとWordの相互変換。先生の教材づくりと資料配布に役立つ9つの道具。">
   <link rel="icon" href="./assets/seed.svg">
   <link rel="stylesheet" href="./shared.css">
   <link rel="stylesheet" href="./home.css">
@@ -66,7 +70,33 @@
         <p>スキャンしたプリントも、日本語OCRで編集できる文書にします。</p>
         <span class="badge">端末内で処理</span>
       </a>
+      <a href="./print/" class="tool bundle">
+        <img src="./assets/print.svg" alt="" width="120" height="96">
+        <h2>圧縮・印刷</h2>
+        <p>A3に2ページ、A4に4ページ。容量の削減やページ番号の追加もできます。</p>
+        <span class="badge">端末内で処理</span>
+      </a>
+      <a href="./mark/" class="tool bundle">
+        <img src="./assets/mark.svg" alt="" width="120" height="96">
+        <h2>書き込み・黒塗り</h2>
+        <p>文字・赤丸・矢印・蛍光ペンを追加。隠したい部分は黒塗りにできます。</p>
+        <span class="badge">端末内で処理</span>
+      </a>
+      <a href="./excel/" class="tool picture">
+        <img src="./assets/excel.svg" alt="" width="120" height="96">
+        <h2>PDFをExcelに</h2>
+        <p>表の行と列を読み取り、セルを修正してExcel形式で保存します。</p>
+        <span class="badge">端末内で処理</span>
+      </a>
     </nav>
+    <section class="panel offline">
+      <h2>ネットがない場所で使う</h2>
+      <p>接続中に、道具と日本語OCR辞書など約15 MBを保存します。選んだ文書や作業内容は保存しません。WordからPDFへの外部変換には通信が必要です。</p>
+      <button class="primary" id="prepare" disabled>オフライン用に保存</button>
+      <button class="btn secondary" id="install" hidden>アプリをインストール</button>
+      <p role="status" id="offlineState"></p>
+      <p class="privacy-note">iPhone・iPadは「共有」→「ホーム画面に追加」で開き、その画面でオフライン用に保存してください。</p>
+    </section>
     <section id="guide" aria-labelledby="guide-title">
       <h2 id="guide-title">使い方とよくある質問</h2>
       <details>
@@ -75,7 +105,7 @@
       </details>
       <details>
         <summary>ファイルはどこで処理されますか？</summary>
-        <p>「WordをPDFに」の外部変換以外の道具は、お使いの端末で処理します。PDFのアップロードはありません。処理プログラムやフォントの読み込みにはインターネット接続が必要です。</p>
+        <p>「WordをPDFに」の外部変換以外の道具は、お使いの端末で処理します。PDFのアップロードはありません。オフライン用に保存するまでは、プログラムやフォントの読み込みに通信が必要です。</p>
         <p>Wordの変換サイトでは、選んだ文書がサーバーに送信されます。名簿や成績表などは送信せず、端末のWordでPDFにしてください。</p>
       </details>
       <details>

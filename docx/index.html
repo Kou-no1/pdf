@@ -49,9 +49,16 @@
     <label><input type="radio" name="mode" checked id="text"> 文字を編集</label>
     <p>本文を行ごとに取り出します。図・写真・表の配置は残りません。縦書きや段組みは読み順が変わることがあります。文字が取れないページは画像で残します。</p>
     <label><input type="radio" name="mode" id="ocr"> スキャンした文字を読み取る（日本語OCR）</label>
-    <p>横書きの印刷物向け。指定した全ページを画像から読み直し、保存前に修正できます。1回10ページまで。初回は約6 MBの認識プログラムと辞書を読み込みます。手書き・縦書きや表の再現には向きません。</p>
+    <p>日本語の印刷物向け。指定した全ページを画像から読み直し、保存前に修正できます。1回10ページまで。初回は約6 MBの認識プログラムと辞書を読み込みます。手書きや表の再現には向きません。表は<a href="../excel/"><u>PDFをExcelに</u></a>で読み取れます。</p>
     <label><input type="radio" name="mode" id="visual"> 見た目を優先</label>
     <p>各ページを画像にしてA4縦の用紙に貼ります。この方法では文字を編集できません。</p>
+  </fieldset>
+  <fieldset id="ocrOptions" hidden>
+    <legend>原稿の向きと補正</legend>
+    <label><input type="radio" name="direction" checked>横書き</label>
+    <label><input type="radio" name="direction" id="vertical">縦書き</label>
+    <label><input type="checkbox" id="deskew" checked>傾きを自動補正（±5°まで）</label>
+    <p>縦書きもWordには横書きで保存します。読み順や句読点を確認してください。</p>
   </fieldset>
   <p>非表示の文字が含まれる場合があります。共有前に必ず保存した文書をご確認ください。</p>
   <div class="row">

@@ -83,3 +83,7 @@ details p { font-size: .94rem; color: var(--muted); margin: 0 10px 15px 0 }
   #guide { margin-top: 28px }
   summary { font-size: .92rem }
 }
+.offline { margin-top:24px }
+.offline p { color:var(--muted); margin-top:8px }
+.offline button { font-family:inherit; font-size:1rem; margin:14px 8px 0 0; cursor:pointer }
+.offline button:disabled { opacity:.65; cursor:wait }
