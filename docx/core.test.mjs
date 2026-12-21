@@ -1,3 +1,4 @@
+import {normalizeJapanese} from "./ocr.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {build,lines} from "./core.mjs";
@@ -28,3 +29,8 @@ test("mixed documents reference distinct embedded pictures and page breaks", () 
 class MapZip extends Map {
   file(name,data) { this.set(name,data); }
 }
+
+test("OCR removes Japanese glyph gaps while preserving lines and English", () => {
+  assert.equal(normalizeJapanese("日 本 語 の 学 習 資 料\nNew York　東 京\n"), "日本語の学習資料\nNew York　東京");
+  assert.equal(normalizeJapanese(" \n"), "");
+});
