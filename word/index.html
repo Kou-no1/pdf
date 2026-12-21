@@ -4,12 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; frame-src https://docx2pdf-c04c.onrender.com; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="description" content="Word文書をPDFにする方法を選べます。まとめて変換できる外部サービスと、端末のWordで保存する手順を紹介します。">
   <title>WordをPDFに | PDF道具箱</title>
   <link rel="icon" href="../assets/seed.svg">
   <link rel="stylesheet" href="../shared.css">
   <link rel="stylesheet" href="./style.css">
+  <script src="./embed.js" defer></script>
 </head>
 <body>
 <header class="bar">
@@ -35,8 +36,9 @@
       <p>DOCX・DOCを1回に10件まで選べます。1件あたり50 MiBまでです。</p>
       <p>変換サイト側のファイルは完了から1時間で削除されます。無料枠のため、初回のアクセス時に待ち時間が出ることがあります。これらの仕様は変更される場合があります。</p>
       <p class="warning"><strong>変換時に文書が外部サーバーに送信されます。</strong><br>個人情報や機密情報を含む文書は送信せず、端末のWordで保存してください。</p>
-      <a class="primary" href="https://docx2pdf-c04c.onrender.com/" target="_blank" rel="noopener noreferrer">変換サイトを開く（別タブ）</a>
-      <p>移動先でファイルを選び、変換を開始します。変換後はPDFを開き、文字や改ページのずれがないか確認してください。</p>
+      <button id="showConverter" class="primary" type="button" hidden>ここで外部変換サイトを開く</button>
+      <a id="external" href="https://docx2pdf-c04c.onrender.com/" target="_blank" rel="noopener noreferrer">変換サイトを開く（別タブ）</a>
+      <p>変換サイトでファイルを選び、変換を開始します。変換後はPDFを開き、文字や改ページのずれがないか確認してください。</p>
     </section>
     <section class="panel" aria-labelledby="local">
       <h2 id="local">端末のWordでPDFにする</h2>
@@ -48,6 +50,12 @@
       </ol>
     </section>
   </div>
+  <section id="converter" class="panel" tabindex="-1" hidden>
+    <h2>WordをPDFに変換（外部サイト）</h2>
+    <p>この枠内で選んだ文書は外部サーバーに送信されます。個人情報を含む文書は選ばないでください。表示や保存ができない場合は上の別タブのリンクをご利用ください。</p>
+    <div id="frameHost"></div>
+    <button id="closeConverter" class="btn secondary" type="button">変換画面を閉じる</button>
+  </section>
 </main>
 <footer class="credit">© 2026 まなびたね</footer>
 </body>

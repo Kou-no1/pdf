@@ -18,7 +18,7 @@ const types = {
 // Use the same subdirectory as Pages. Only serve the application's static assets.
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
-  if (!/^\/pdf\/(?:image\/|merge\/|word\/|assets\/)?[a-zA-Z0-9_.-]*$/.test(url.pathname)) {
+  if (!/^\/pdf\/(?:image\/|merge\/|word\/|pages\/|editor\/|photos\/|assets\/)?[a-zA-Z0-9_.-]*$/.test(url.pathname)) {
     return res.writeHead(404).end();
   }
   const file = url.pathname.slice(5) + (url.pathname.endsWith("/") ? "index.html" : "");
@@ -195,6 +195,9 @@ async function checkMerge(page) {
   await page.locator("#merge").click();
   await page.locator("#result").waitFor();
   const merged = await PDFDocument.load(await download(page, page.locator("#download"), "学年_資料.pdf"));
+  const editor = await passTo(page,"pages");
+  await editor.locator("#grid li").nth(2).waitFor();
+  await editor.close();
   assert.deepEqual(merged.getPages().map(p => [p.getWidth(), p.getHeight(), p.getRotation().angle]), [
     [200, 100, 0], [100, 200, 0], [420, 297, 90]
   ]);
@@ -223,6 +226,70 @@ async function checkMerge(page) {
   }
 }
 
+async function passTo(page, tool) {
+  const opened = page.context().waitForEvent("page");
+  await page.locator('#next button[data-target="'+tool+'"]').click();
+  const next = await opened;
+  await next.waitForURL(new RegExp("/"+tool+"/"));
+  return next;
+}
+
+async function checkPages(page) {
+  await page.locator("#file").setInputFiles({name:"教材.pdf",mimeType:"application/pdf",buffer:fixture()});
+  await page.locator("#grid li").first().waitFor();
+  await layout(page,"pages-loaded");
+  await page.locator("#range").fill("２");
+  await page.locator("#apply").click();
+  await page.locator("#rotate").click();
+  await page.locator('[data-move="prev"]:enabled').first().click();
+  await page.locator("#extract").click();
+  const extract=await PDFDocument.load(await download(page,page.locator("#download"),"教材_抽出.pdf"));
+  assert.equal(extract.getPageCount(),1);
+  assert.equal(extract.getPage(0).getRotation().angle,90);
+  await page.locator("#remove").click();
+  assert.equal(await page.locator("#grid li").count(),1);
+  assert.ok(await page.locator("#result").isHidden());
+  await page.locator("#undo").click();
+  await page.locator("summary").click();
+  await page.locator("#split").click();
+  const zip=await JSZip.loadAsync(await download(page,page.locator("#download"),"教材_分割.zip"));
+  assert.equal(Object.keys(zip.files).length,2);
+  const part=await PDFDocument.load(await zip.file("教材_001.pdf").async("nodebuffer"));
+  assert.equal(part.getPage(0).getWidth(),100);
+  await page.locator("#make").click();
+  const edited=await PDFDocument.load(await download(page,page.locator("#download"),"教材_編集.pdf"));
+  assert.deepEqual(edited.getPages().map(p=>p.getWidth()),[100,200]);
+  const merge=await passTo(page,"merge");
+  await merge.locator(".file-row.ready").waitFor();
+  assert.equal(await merge.locator("#total-pages").textContent(),"2");
+  await merge.close();
+}
+
+async function checkPhotos(page) {
+  const inputs=await page.evaluate(()=>["png","jpeg"].map((type,i)=>{
+    const c=document.createElement("canvas");
+    c.width=i?120:60;c.height=i?60:120;
+    c.getContext("2d").fillRect(0,0,40,30);
+    return c.toDataURL("image/"+type).split(",")[1];
+  }));
+  await page.locator("#file").setInputFiles(inputs.map((b,i)=>({
+    name:i?"横.jpg":"縦.png",mimeType:i?"image/jpeg":"image/png",buffer:Buffer.from(b,"base64")
+  })));
+  await page.locator("#grid li").nth(1).waitFor();
+  await layout(page,"photos-loaded");
+  await page.locator("#make").click();
+  const pdf=await PDFDocument.load(await download(page,page.locator("#download"),"写真.pdf"));
+  assert.deepEqual(pdf.getPages().map(p=>Math.round(p.getWidth())),[595,842]);
+  const image=await passTo(page,"image");
+  await image.locator("#convert:enabled").waitFor();
+  await image.locator("#convert").click();
+  await image.locator("#download:enabled").waitFor();
+  const photos=await passTo(image,"photos");
+  await photos.locator("#grid li").nth(1).waitFor();
+  await photos.close();
+  await image.close();
+}
+
 async function checkWord(page) {
   const link = page.locator('a[href="https://docx2pdf-c04c.onrender.com/"]');
   assert.ok(await link.isVisible());
@@ -230,7 +297,14 @@ async function checkWord(page) {
   const rel = (await link.getAttribute("rel")).split(/\s+/);
   assert.ok(rel.includes("noopener") && rel.includes("noreferrer"));
   assert.equal(await page.locator('input[type="file"]').count(), 0);
-  // Never follow the link or send documents to the converter from tests.
+  assert.equal(await page.locator("iframe").count(), 0);
+  const url = await link.getAttribute("href");
+  await page.route(url, route => route.fulfill({contentType:"text/html",body:"<h1>Converter</h1>"}));
+  await page.locator("#showConverter").click();
+  await page.frameLocator("iframe").getByText("Converter").waitFor();
+  await page.locator("#closeConverter").click();
+  assert.equal(await page.locator("iframe").count(), 0);
+  await page.unroute(url);
 }
 
 async function checkOffline(page) {
@@ -307,7 +381,7 @@ async function smoke(engine) {
       await touch.exposeFunction("countTap", () => { touches++; });
       await touch.addInitScript(() => document.addEventListener("touchstart", () => window.countTap()));
       await touch.goto(home);
-      for (const tool of ["image","merge","word"]) {
+      for (const tool of ["image","merge","word","pages","photos"]) {
         await touch.locator('a[href="./' + tool + '/"]').first().tap();
         await touch.waitForURL(home + tool + "/");
         assert.ok(await touch.evaluate(() => document.documentElement.scrollWidth <=
@@ -323,7 +397,7 @@ async function smoke(engine) {
     await page.goto(home);
     await layout(page, "home");
     assert.deepEqual(errors, []);
-    for (const [tool, verify] of Object.entries({ image: checkImages, merge: checkMerge, word: checkWord })) {
+    for (const [tool, verify] of Object.entries({ image: checkImages, merge: checkMerge, word: checkWord, pages: checkPages, photos: checkPhotos })) {
       await page.locator('a[href="./' + tool + '/"]').first().click();
       await page.waitForURL(home + tool + "/");
       await layout(page, tool);
