@@ -38,6 +38,10 @@ function dependencies() {
   const jszip = "https://cdn.jsdelivr.net/npm/jszip@" + versions.jszip + "/dist/jszip.min.js";
   const lib = "https://unpkg.com/pdf-lib@" + versions["pdf-lib"] + "/dist/pdf-lib.min.js";
   return new Map([
+    ["https://cdn.jsdelivr.net/npm/tesseract.js-core@" + versions["tesseract.js-core"] + "/tesseract-core-lstm.wasm.js",
+      require.resolve("tesseract.js-core/tesseract-core-lstm.wasm.js")],
+    ["https://cdn.jsdelivr.net/npm/@tesseract.js-data/jpn@" + versions["@tesseract.js-data/jpn"] + "/4.0.0_best_int/jpn.traineddata.gz",
+      require.resolve("@tesseract.js-data/jpn/4.0.0_best_int/jpn.traineddata.gz")],
     [pdfjs + "pdf.min.mjs", require.resolve("pdfjs-dist/legacy/build/pdf.min.mjs")],
     [pdfjs + "pdf.worker.min.mjs", require.resolve("pdfjs-dist/legacy/build/pdf.worker.min.mjs")],
     [jszip, require.resolve("jszip/dist/jszip.min.js")],
@@ -332,6 +336,53 @@ async function checkDocx(page) {
   assert.ok(await save.isHidden());
 }
 
+async function checkOCR(page) {
+  const pdf = await PDFDocument.create();
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1200;
+    canvas.height = 400;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "white";
+    ctx.fillRect(0,0,1200,400);
+    ctx.font = '64px "Noto Sans CJK JP", sans-serif';
+    ctx.fillStyle = "black";
+    ctx.fillText("日本語の学習資料", 100,150);
+    ctx.fillText("今日は学校で勉強します。", 100,280);
+    return canvas.toDataURL();
+  });
+  const img = await pdf.embedPng(png);
+  pdf.addPage([360,120]).drawImage(img,{width:360,height:120});
+  pdf.addPage([360,120]);
+  await page.locator("#file").setInputFiles({name:"原稿.pdf",mimeType:"application/pdf",buffer:Buffer.from(await pdf.save())});
+  await page.locator("#ocr").check();
+  const run = page.locator("#convert");
+  await run.click();
+  await page.locator("#cancel").click();
+  await page.getByText("読み取りを中止しました。").waitFor();
+  await run.click();
+  await page.locator("#review").waitFor({timeout:60000}).catch(async e => {
+    throw Error(await page.locator("#status").textContent(), {cause:e});
+  });
+  const first = page.locator("#page-1");
+  const text = await first.inputValue();
+  console.log("Japanese scan",text);
+  assert.match(text,/日本語/);
+  assert.equal(await page.locator("#page-2").inputValue(),"");
+  await layout(page,"ocr-review");
+  await first.fill("日本語の学習資料 & 訂正済み");
+  await page.locator("#create").click();
+  const save = page.locator("#download");
+  const doc = await JSZip.loadAsync(await download(page,save,"原稿.docx"));
+  assert.match(await doc.file("word/document.xml").async("text"),/日本語の学習資料 &amp; 訂正済み/);
+  assert.ok(doc.file("word/media/page2.jpg"));
+  assert.equal(doc.file("word/media/page1.jpg"),null);
+  await first.fill("修正");
+  assert.ok(await save.isHidden());
+  await page.locator("#text").check();
+  assert.equal(await page.locator("#drafts textarea").count(),0);
+}
+
 async function checkWord(page) {
   const link = page.locator('a[href="https://docx2pdf-c04c.onrender.com/"]');
   assert.ok(await link.isVisible());
@@ -393,7 +444,7 @@ async function smoke(engine) {
               contentType:"application/octet-stream",headers:{"Access-Control-Allow-Origin":"*"}});
           }
           if (cdn.has(url)) return route.fulfill({
-            path: cdn.get(url), contentType: "text/javascript",
+            path: cdn.get(url), contentType: url.endsWith(".gz") ? "application/octet-stream" : "text/javascript",
             headers: { "Access-Control-Allow-Origin": "*" }
           });
         }
@@ -451,6 +502,7 @@ async function smoke(engine) {
       await layout(page, tool);
       assert.deepEqual(errors, []);
       await verify(page);
+      if (tool === "docx") await checkOCR(page);
       if (tool === "image") await checkPassword(page);
       if (tool === "merge") await checkOffline(page);
       await page.locator('header a[href="../"]').first().click();

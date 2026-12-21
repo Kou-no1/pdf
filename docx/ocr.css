@@ -1,0 +1,17 @@
+#review textarea {
+  display:block;
+  width:100%;
+  padding:12px;
+  font:inherit;
+  line-height:1.7;
+  color:inherit;
+  background:white;
+  border:1px solid var(--line);
+  border-radius:10px;
+  resize:vertical;
+}
+#review img { max-width:100%; display:block; margin:auto }
+#review label { font-weight:700; display:block; margin:12px 0 }
+#review article { margin:16px 0 24px }
+#cancel { margin-bottom:14px }
+#work label:has(input:checked) { color:var(--accent); font-weight:700 }

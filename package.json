@@ -6,9 +6,11 @@
     "test:browser": "node tests/browser.cjs"
   },
   "devDependencies": {
+    "@tesseract.js-data/jpn": "1.0.0",
     "jszip": "3.10.1",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.5.438",
-    "playwright": "1.62.1"
+    "playwright": "1.62.1",
+    "tesseract.js-core": "6.0.0"
   }
 }

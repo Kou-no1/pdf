@@ -4,7 +4,40 @@ import { build, lines } from "./core.mjs";
 
 const $ = id => document.getElementById(id);
 const say = msg => { $("status").textContent = msg; };
-let file, busy = false;
+let file, busy = false, controller;
+let drafts = [];
+
+function clearReview() {
+  for (const item of drafts) URL.revokeObjectURL(item.url);
+  drafts = [];
+  $("drafts").replaceChildren();
+  $("review").hidden = true;
+}
+
+function addDraft(number, image, text) {
+  const article = document.createElement("article");
+  const source = document.createElement("details");
+  const heading = document.createElement("summary");
+  heading.textContent = number + "ページ目の原稿を見る";
+  const img = document.createElement("img");
+  img.alt = number + "ページ目の原稿";
+  img.loading = "lazy";
+  img.src = URL.createObjectURL(new Blob([image.jpeg],{type:"image/jpeg"}));
+  source.append(heading,img);
+  const field = document.createElement("textarea");
+  field.id = "page-" + number;
+  field.rows = 7;
+  field.spellcheck = false;
+  field.autocomplete = "off";
+  field.setAttribute("autocorrect","off");
+  field.value = text;
+  const label = document.createElement("label");
+  label.htmlFor = field.id;
+  label.textContent = number + "ページ目" + (text ? "" : "（文字を検出できませんでした）");
+  article.append(source,label,field);
+  $("drafts").append(article);
+  drafts.push({number,image,field,url:img.src});
+}
 function clearResult() {
   if ($("download").hasAttribute("href")) URL.revokeObjectURL($("download").href);
   $("download").removeAttribute("href");
@@ -13,6 +46,7 @@ function clearResult() {
 function select(files) {
   if (busy) return;
   clearResult();
+  clearReview();
   $("work").hidden = true;
   file = null;
   if (files.length !== 1 || !files[0].size || files[0].size > 50 * 1024 ** 2)
@@ -23,9 +57,9 @@ function select(files) {
   say(file.name);
 }
 
-async function snapshot(page) {
+async function snapshot(page, ocr) {
   const base = page.getViewport({scale:1});
-  const {scale,width,height} = fitPage(base.width, base.height, 150, 2400, 4000000);
+  const {scale,width,height} = fitPage(base.width, base.height, ocr ? 240 : 150, ocr ? 3000 : 2400, ocr ? 6000000 : 4000000);
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -44,6 +78,11 @@ async function convert() {
   busy = true;
   $("choose").disabled = $("work").inert = true;
   clearResult();
+  clearReview();
+  const ocr = $("ocr").checked;
+  controller = new AbortController();
+  const {signal} = controller;
+  $("cancel").hidden = !ocr;
   say("PDFを読み込んでいます…");
   let task, problem = "プログラムを読み込めません。通信を確認して再度お試しください。";
   try {
@@ -53,18 +92,35 @@ async function convert() {
       standardFontDataUrl:CDN+"standard_fonts/", wasmUrl:CDN+"wasm/", iccUrl:CDN+"iccs/",
       isEvalSupported:false, disableWorkerRendering:true});
     const pdf = await task.promise;
+    signal.throwIfAborted();
     const range = $("range").value.trim() || "1-" + pdf.numPages;
     let numbers;
-    try { numbers = parsePages(range, pdf.numPages, 100); }
+    try { numbers = parsePages(range, pdf.numPages, ocr ? 10 : 100); }
     catch (e) { say("全" + pdf.numPages + "ページ。" + e.message); return; }
+    let recognize;
+    if (ocr) {
+      problem = "OCRを準備できません。通信環境を確認し、新しいブラウザーで再度お試しください。";
+      say("日本語の認識プログラムと辞書を準備しています…");
+      const {startOCR} = await import("./ocr.mjs");
+      recognize = await startOCR(signal);
+    }
     const visual = $("visual").checked;
     const pages = [], images = [];
     let bytes = 0, chars = 0, count = 0;
     for (const n of numbers) {
       problem = n + "ページ目の変換に失敗しました。ページ指定を変更してお試しください。";
-      say("変換中 " + (pages.length + 1) + " / " + numbers.length);
+      signal.throwIfAborted();
+      say((ocr ? "文字を読み取り中 " : "変換中 ") + (pages.length + 1) + " / " + numbers.length);
       const page = await pdf.getPage(n);
       try {
+        if (ocr) {
+          const image = await snapshot(page,true);
+          bytes += image.jpeg.length;
+          if (bytes > 80 * 1024 ** 2) throw Error();
+          const text = await recognize(image.jpeg);
+          addDraft(n,image,text);
+          continue;
+        }
         const text = visual ? [] : lines((await page.getTextContent()).items);
         if (text.length) {
           count += text.length;
@@ -81,29 +137,80 @@ async function convert() {
       } finally { page.cleanup(); }
     }
     problem = "Word文書を作成できません。ページ数を減らしてください。";
-    const blob = await build(new Zip(),pages).generateAsync({type:"blob",
-      mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
-    $("download").download = safeBase(file.name) + ".docx";
-    $("download").href = URL.createObjectURL(blob);
-    $("summary").textContent = "変換元 " + pages.length + "ページのうち、文字 " + (pages.length-images.length) +
-      "ページ、画像 " + images.length + "ページ。" + (images.length ? "画像の文字は編集できません。" : "") +
-      (images.length && !visual ? " 文字が取れなかった元ページ番号 " + images.join("、") : "");
-    $("result").hidden = false;
-    say("変換が完了しました。");
-    $("download").focus();
-    $("result").scrollIntoView({block:"nearest"});
+    if (ocr) {
+      $("review").hidden = false;
+      say("読み取りが終わりました。内容を確認してWordを作成してください。");
+      $("reviewTitle").focus();
+    } else {
+      await saveWord(Zip,pages,images,visual);
+    }
   } catch {
-    say(problem);
+    clearReview();
+    say(signal.aborted ? "読み取りを中止しました。" : problem);
   } finally {
+    controller.abort();
+    $("cancel").hidden = true;
     if (task) await task.destroy().catch(()=>{});
     busy = false;
     $("choose").disabled = $("work").inert = false;
   }
 }
+async function saveWord(Zip,pages,images,visual) {
+  const blob = await build(new Zip(),pages).generateAsync({type:"blob",
+    mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+  $("download").download = safeBase(file.name) + ".docx";
+  $("download").href = URL.createObjectURL(blob);
+  $("summary").textContent = "変換元 " + pages.length + "ページのうち、文字 " + (pages.length-images.length) +
+    "ページ、画像 " + images.length + "ページ。" + (images.length ? "画像の文字は編集できません。" : "") +
+    (images.length && !visual ? " 画像で保存した元ページ番号 " + images.join("、") : "");
+  $("result").hidden = false;
+  say("変換が完了しました。");
+  $("download").focus();
+  $("result").scrollIntoView({block:"nearest"});
+}
+
+$("cancel").onclick = () => {
+  controller.abort();
+  say("中止しています…");
+};
+$("drafts").oninput = () => { clearResult(); say("修正内容を反映するには、Wordを再作成してください。"); };
+$("create").onclick = async () => {
+  if (busy || !drafts.length) return;
+  busy = true;
+  $("choose").disabled = $("work").inert = $("review").inert = true;
+  clearResult();
+  try {
+    const images = [];
+    let chars = 0, count = 0;
+    const pages = drafts.map(({number,image,field}) => {
+      const text = field.value.trim();
+      if (!text) {
+        images.push(number);
+        return image;
+      }
+      chars += text.length;
+      const lines = text.split("\n");
+      count += lines.length;
+      return {lines};
+    });
+    if (chars > 2000000 || count > 100000) return say("文字が多すぎます。内容を短くしてください。");
+    await saveWord(await zipEngine(),pages,images,false);
+  } catch {
+    say("Word文書を作成できません。内容を確認してください。");
+  } finally {
+    busy = false;
+    $("choose").disabled = $("work").inert = $("review").inert = false;
+  }
+};
 $("choose").disabled = false;
 $("choose").onclick = () => $("file").click();
 $("file").onchange = e => { select(e.target.files); e.target.value = ""; };
-$("work").oninput = () => { clearResult(); say(file.name); };
+$("work").oninput = () => {
+  clearReview();
+  clearResult();
+  $("convert").textContent = $("ocr").checked ? "文字を読み取る" : "Wordに変換";
+  say(file.name);
+};
 $("convert").onclick = convert;
 window.ondragover = e => e.preventDefault();
 window.ondrop = e => { e.preventDefault(); select(e.dataTransfer.files); };
