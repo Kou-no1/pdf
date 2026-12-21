@@ -195,6 +195,9 @@ async function checkMerge(page) {
   await page.locator("#merge").click();
   await page.locator("#result").waitFor();
   const merged = await PDFDocument.load(await download(page, page.locator("#download"), "学年_資料.pdf"));
+  const editor = await passTo(page,"pages");
+  await editor.locator("#grid li").nth(2).waitFor();
+  await editor.close();
   assert.deepEqual(merged.getPages().map(p => [p.getWidth(), p.getHeight(), p.getRotation().angle]), [
     [200, 100, 0], [100, 200, 0], [420, 297, 90]
   ]);
@@ -294,7 +297,14 @@ async function checkWord(page) {
   const rel = (await link.getAttribute("rel")).split(/\s+/);
   assert.ok(rel.includes("noopener") && rel.includes("noreferrer"));
   assert.equal(await page.locator('input[type="file"]').count(), 0);
-  // Never follow the link or send documents to the converter from tests.
+  assert.equal(await page.locator("iframe").count(), 0);
+  const url = await link.getAttribute("href");
+  await page.route(url, route => route.fulfill({contentType:"text/html",body:"<h1>Converter</h1>"}));
+  await page.locator("#showConverter").click();
+  await page.frameLocator("iframe").getByText("Converter").waitFor();
+  await page.locator("#closeConverter").click();
+  assert.equal(await page.locator("iframe").count(), 0);
+  await page.unroute(url);
 }
 
 async function checkOffline(page) {
