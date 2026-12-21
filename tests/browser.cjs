@@ -1,0 +1,348 @@
+"use strict";
+const assert = require("node:assert/strict");
+const { mkdir, readFile } = require("node:fs/promises");
+const { createServer } = require("node:http");
+const path = require("node:path");
+const { chromium, webkit } = require("playwright");
+const { PDFDocument, degrees } = require("pdf-lib");
+const JSZip = require("jszip");
+const versions = require("../package.json").devDependencies;
+
+const root = path.resolve(__dirname, "..");
+const results = path.join(root, "test-results");
+const types = {
+  ".html": "text/html", ".css": "text/css", ".svg": "image/svg+xml",
+  ".mjs": "text/javascript", ".js": "text/javascript"
+};
+
+// Use the same subdirectory as Pages. Only serve the application's static assets.
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url, "http://localhost");
+  if (!/^\/pdf\/(?:image\/|merge\/|word\/|assets\/)?[a-zA-Z0-9_.-]*$/.test(url.pathname)) {
+    return res.writeHead(404).end();
+  }
+  const file = url.pathname.slice(5) + (url.pathname.endsWith("/") ? "index.html" : "");
+  const mime = types[path.extname(file)];
+  if (!mime) return res.writeHead(404).end();
+  try {
+    const body = await readFile(path.join(root, file));
+    res.writeHead(200, { "Content-Type": mime + "; charset=utf-8" }).end(body);
+  } catch {
+    res.writeHead(404).end();
+  }
+});
+
+// All third-party requests, including the module worker, stay inside the test.
+function dependencies() {
+  const pdfjs = "https://cdn.jsdelivr.net/npm/pdfjs-dist@" + versions["pdfjs-dist"] + "/legacy/build/";
+  const jszip = "https://cdn.jsdelivr.net/npm/jszip@" + versions.jszip + "/dist/jszip.min.js";
+  const lib = "https://unpkg.com/pdf-lib@" + versions["pdf-lib"] + "/dist/pdf-lib.min.js";
+  return new Map([
+    [pdfjs + "pdf.min.mjs", require.resolve("pdfjs-dist/legacy/build/pdf.min.mjs")],
+    [pdfjs + "pdf.worker.min.mjs", require.resolve("pdfjs-dist/legacy/build/pdf.worker.min.mjs")],
+    [jszip, require.resolve("jszip/dist/jszip.min.js")],
+    [lib, require.resolve("pdf-lib/dist/pdf-lib.min.js")]
+  ]);
+}
+
+// Synthetic two-page PDF with a black rectangle and a blank portrait page.
+function fixture(){
+  const stream="0 0 0 rg 20 20 80 20 re f\n";
+  const objects=[
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Count 2 /Kids [3 0 R 5 0 R] >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << >> /Contents 4 0 R >>",
+    "<< /Length "+Buffer.byteLength(stream)+" >>\nstream\n"+stream+"endstream",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 200] /Resources << >> >>"
+  ];
+  let pdf="%PDF-1.4\n";const offsets=[0];
+  objects.forEach((obj,i)=>{offsets.push(Buffer.byteLength(pdf));pdf+=(i+1)+" 0 obj\n"+obj+"\nendobj\n"});
+  const start=Buffer.byteLength(pdf);
+  pdf+="xref\n0 "+offsets.length+"\n0000000000 65535 f \n"+offsets.slice(1).map(n=>String(n).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size "+offsets.length+" /Root 1 0 R >>\nstartxref\n"+start+"\n%%EOF\n";
+  return Buffer.from(pdf);
+}
+
+async function layout(page, capture) {
+  for (const width of [1280, 768, 320, 375]) {
+    await page.setViewportSize({ width, height: 880 });
+    const fits = await page.evaluate(() =>
+      document.documentElement.scrollWidth <= document.documentElement.clientWidth
+    );
+    assert.ok(fits, page.url() + " overflows at " + width + "px");
+    if (capture === "merge") {
+      const suffix = page.locator(".filename-field > span");
+      const singleLine = await suffix.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getClientRects().length === 1;
+      });
+      assert.ok(singleLine, ".pdf wraps at " + width + "px");
+    }
+    // WebKit injects an inline style on screenshot. Keep CSP active in both engines.
+    if (capture && width !== 320 && page.context().browser().browserType() === chromium) {
+      await page.screenshot({
+        path: path.join(results, page.context().browser().browserType().name() + "-" + capture + "-" + width + ".png"),
+        fullPage: true, caret: "initial"
+      });
+    }
+  }
+}
+
+async function download(page, button, name) {
+  const [file] = await Promise.all([page.waitForEvent("download"), button.click()]);
+  assert.equal(file.suggestedFilename(), name);
+  return readFile(await file.path());
+}
+
+async function checkImages(page) {
+  assert.ok(await page.locator("#convert").isDisabled());
+  await page.locator("#file").setInputFiles({
+    name: "sample.pdf", mimeType: "application/pdf", buffer: fixture()
+  });
+  await page.locator("#convert:enabled").waitFor();
+  assert.match(await page.locator("#fileMeta").textContent(), /2ページ/);
+  await page.locator('input[name="trim"][value="0"]').check();
+  await page.locator("#convert").click();
+  await page.locator("#download:enabled").waitFor();
+  assert.ok(await page.locator("#resultTitle").evaluate(el => document.activeElement === el && el.getBoundingClientRect().top < innerHeight));
+  assert.equal(await page.locator("#grid .card").count(), 2);
+  assert.match(await page.locator(".carddetails .fine").first().textContent(), /600 × 300 px/);
+  await layout(page);
+
+  const png = await download(page, page.locator(".cardbuttons button").first(), "sample_01.png");
+  assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.equal(png.readUInt32BE(16), 600);
+  assert.equal(png.readUInt32BE(20), 300);
+  await page.locator(".thumb").first().click();
+  await page.locator("#preview").waitFor();
+  await page.waitForFunction(() => {
+    const img = document.getElementById("previewImage");
+    return img.complete && img.naturalWidth === 600 && img.naturalHeight === 300;
+  });
+  await page.locator("#previewImage").evaluate(img => img.decode());
+  await page.locator("#closePreview").click();
+
+  const zip = await JSZip.loadAsync(await download(page, page.locator("#download"), "sample_images.zip"));
+  assert.deepEqual(Object.keys(zip.files).sort(), ["sample_01.png", "sample_02.png"]);
+  assert.deepEqual(await zip.file("sample_01.png").async("nodebuffer"), png);
+  assert.equal((await zip.file("sample_02.png").async("nodebuffer")).readUInt32BE(16), 300);
+
+  await page.locator('input[name="scope"][value="range"]').check();
+  await page.locator("#range").fill("2");
+  await page.locator('input[name="format"][value="jpeg"]').check();
+  await page.locator("#convert").click();
+  await page.locator("#download:enabled").waitFor();
+  assert.equal(await page.locator("#grid .card").count(), 1);
+  const jpeg = await download(page, page.locator("#download"), "sample_02.jpg");
+  assert.equal(jpeg.readUInt16BE(0), 0xffd8);
+  await page.locator("#clear").click();
+  await page.locator("#results").waitFor({ state: "hidden" });
+}
+
+// One blank page made with PdfWriter.encrypt("sample-only"). No user files.
+async function checkPassword(page) {
+  const protectedPdf = {name:"locked.pdf", mimeType:"application/pdf", buffer:Buffer.from(
+    "JVBERi0xLjMKJeLjz9MKMSAwIG9iago8PAovUHJvZHVjZXIgPDFjNTUzZDZiNWY+Cj4+CmVuZG9iagoyIDAgb2JqCjw8Ci9UeXBlIC9QYWdlcwovQ291bnQgMQovS2lkcyBbIDQgMCBSIF0KPj4KZW5kb2JqCjMgMCBvYmoKPDwKL1R5cGUgL0NhdGFsb2cKL1BhZ2VzIDIgMCBSCj4+CmVuZG9iago0IDAgb2JqCjw8Ci9UeXBlIC9QYWdlCi9SZXNvdXJjZXMgPDwKPj4KL01lZGlhQm94IFsgMC4wIDAuMCAxMDAgMjAwIF0KL1BhcmVudCAyIDAgUgo+PgplbmRvYmoKNSAwIG9iago8PAovViAyCi9SIDMKL0xlbmd0aCAxMjgKL1AgNDI5NDk2NzI5MgovRmlsdGVyIC9TdGFuZGFyZAovTyA8ZDU5YjgxMjJkMzdmOTE4YTNlMDk3ZWRmZWQ2NmNlOWUwYzBlOTQyYTFiMjc5OWRhM2NlOTg1MjNiZWZlZTdlMT4KL1UgPGE4YzU2ZDBkYmY3ZGE5NWQ0Mjg0Y2ViZGRlOTI2OGFjMjhiZjRlNWU0ZTc1OGE0MTY0MDA0ZTU2ZmZmYTAxMDg+Cj4+CmVuZG9iagp4cmVmCjAgNgowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMTUgMDAwMDAgbiAKMDAwMDAwMDA1OSAwMDAwMCBuIAowMDAwMDAwMTE4IDAwMDAwIG4gCjAwMDAwMDAxNjcgMDAwMDAgbiAKMDAwMDAwMDI2MSAwMDAwMCBuIAp0cmFpbGVyCjw8Ci9TaXplIDYKL1Jvb3QgMyAwIFIKL0luZm8gMSAwIFIKL0lEIFsgPDMyNjMzMDM2MzQzNzYxMzMzNTY1NjI2NjM5NjIzNTY1MzczNTMwMzIzMzYzMzg2MjY2MzIzOTYyMzIzOTYyMzg+IDwzMjYzMzAzNjM0Mzc2MTMzMzU2NTYyNjYzOTYyMzU2NTM3MzUzMDMyMzM2MzM4NjI2NjMyMzk2MjMyMzk2MjM4PiBdCi9FbmNyeXB0IDUgMCBSCj4+CnN0YXJ0eHJlZgo0NzYKJSVFT0YK", "base64")};
+  const input = page.locator("#password");
+  for (const action of ["escape", "cancel", "retry"]) {
+    await page.locator("#choose:enabled").waitFor();
+    await page.locator("#file").setInputFiles(protectedPdf);
+    await page.locator("#unlock[open], #status.error").first().waitFor();
+    assert.ok(await input.evaluate(el => el.type === "password" && el === document.activeElement), action + " " + await page.locator("#status").textContent());
+    await input.fill("incorrect");
+    if (action === "retry") {
+      await input.press("Enter");
+      await page.getByText(/違います/).waitFor();
+      assert.equal(await input.inputValue(), "");
+      await page.keyboard.type("sample-only");
+      await page.keyboard.press("Enter");
+      await page.locator("#convert:enabled").waitFor();
+    } else {
+      if (action === "escape") await page.keyboard.press("Escape");
+      else await page.locator("#dismiss").click();
+      await page.getByText("読み込みを中止しました。").waitFor();
+      assert.ok(await page.locator("#convert").isDisabled());
+    }
+    assert.equal(await input.inputValue(), "");
+    assert.ok(await page.locator("#unlock").isHidden());
+  }
+  await page.locator("#clear").click();
+}
+
+async function checkMerge(page) {
+  const attachment = await PDFDocument.create();
+  attachment.addPage([420, 297]).setRotation(degrees(90));
+  const files = page.locator("#file-input");
+  assert.ok(await page.locator("#merge").isDisabled());
+  await page.locator("#choose:enabled").waitFor();
+  await files.setInputFiles([
+    { name: "10_添付.pdf", mimeType: "application/pdf", buffer: Buffer.from(await attachment.save()) },
+    { name: "2_本文.pdf", mimeType: "application/pdf", buffer: fixture() }
+  ]);
+  await page.locator("#merge:enabled").waitFor();
+  assert.equal(await page.locator("#total-pages").textContent(), "3");
+  const names = page.locator(".file-name");
+  for (const [action, first] of [["down","2_本文.pdf"], ["up","10_添付.pdf"]]) {
+    const button = page.locator('[data-action="' + action + '"]:enabled').first();
+    await button.focus();
+    await page.keyboard.press("Space");
+    assert.equal(await names.first().textContent(), first);
+  }
+  await page.locator("#sort").click();
+  assert.deepEqual(await page.locator(".file-name").allTextContents(), ["2_本文.pdf", "10_添付.pdf"]);
+  await layout(page);
+  await page.locator("#output-name").fill("学年/資料.PDF");
+  await page.locator("#merge").click();
+  await page.locator("#result").waitFor();
+  const merged = await PDFDocument.load(await download(page, page.locator("#download"), "学年_資料.pdf"));
+  assert.deepEqual(merged.getPages().map(p => [p.getWidth(), p.getHeight(), p.getRotation().angle]), [
+    [200, 100, 0], [100, 200, 0], [420, 297, 90]
+  ]);
+
+  await files.setInputFiles({ name: "bad.pdf", mimeType: "application/pdf", buffer: Buffer.from("invalid") });
+  await page.locator(".file-row.error").waitFor();
+  assert.ok(await page.locator("#result").isHidden());
+  assert.ok(await page.locator("#merge").isDisabled());
+  await page.getByRole("button", { name: "削除 bad.pdf" }).click();
+  await page.locator("#merge:enabled").waitFor();
+  const literal = "<img src=x onerror=alert(1)>.pdf";
+  await files.setInputFiles({name:literal, mimeType:"application/pdf", buffer:fixture()});
+  await page.locator("#merge:enabled").waitFor();
+  assert.equal(await names.last().textContent(), literal);
+  assert.equal(await page.locator("#file-list img").count(), 0);
+  for (const accept of [false,true]) {
+    let message;
+    page.once("dialog", async dialog => {
+      message = dialog.message();
+      if (accept) await dialog.accept();
+      else await dialog.dismiss();
+    });
+    await page.locator("#clear").click();
+    assert.match(message, /すべて削除/);
+    assert.equal(await names.count(), accept ? 0 : 3);
+  }
+}
+
+async function checkWord(page) {
+  const link = page.locator('a[href="https://docx2pdf-c04c.onrender.com/"]');
+  assert.ok(await link.isVisible());
+  assert.equal(await link.getAttribute("target"), "_blank");
+  const rel = (await link.getAttribute("rel")).split(/\s+/);
+  assert.ok(rel.includes("noopener") && rel.includes("noreferrer"));
+  assert.equal(await page.locator('input[type="file"]').count(), 0);
+  // Never follow the link or send documents to the converter from tests.
+}
+
+async function checkOffline(page) {
+  const url = "https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js";
+  await page.route(url, route => route.abort());
+  await page.reload();
+  await page.locator("#reload").waitFor();
+  for (const id of ["choose","file-input","merge"])
+    assert.ok(await page.locator("#" + id).isDisabled());
+  await page.unroute(url);
+  await page.locator("#reload").click();
+  await page.locator("#choose:enabled").waitFor();
+  assert.ok(await page.locator("#reload").isHidden());
+}
+
+async function smoke(engine) {
+  const cdn = dependencies();
+  const errors = [];
+  await mkdir(results, { recursive: true });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const home = "http://127.0.0.1:" + server.address().port + "/pdf/";
+  let browser;
+  try {
+    browser = await engine.launch();
+    console.log(engine.name());
+    async function setup(options, live = false) {
+      const context = await browser.newContext({ ...options, acceptDownloads: true, serviceWorkers: "block" });
+      await context.route(/^https?:/, route => {
+        const request = route.request();
+        const url = request.url();
+        if (request.method() === "GET") {
+          if (url.startsWith(home)) return route.continue();
+          if (live && url.startsWith("https://cdn.jsdelivr.net/npm/pdfjs-dist@" + versions["pdfjs-dist"] + "/")) {
+            if (url.includes("/cmaps/")) console.log("CDN CMap requested");
+            return route.continue();
+          }
+          if (cdn.has(url)) return route.fulfill({
+            path: cdn.get(url), contentType: "text/javascript",
+            headers: { "Access-Control-Allow-Origin": "*" }
+          });
+        }
+        errors.push(request.method() + " " + url);
+        return route.abort();
+      });
+      await context.exposeFunction("recordViolation", directive => errors.push("CSP " + directive));
+      await context.addInitScript(() => {
+        document.addEventListener("securitypolicyviolation", event => window.recordViolation(location.pathname + " " + event.effectiveDirective + " " + event.blockedURI.split("?")[0]));
+      });
+      const page = await context.newPage();
+      page.on("pageerror", error => errors.push(error.message));
+      page.on("response", response => {
+        if (!response.ok()) errors.push(response.status() + " " + response.url());
+      });
+      return page;
+    }
+    if (process.env.CHECK_JAPANESE === "1") {
+      // Synthetic ReportLab CID sample, HeiseiMin-W3, text 日本語の学習資料.
+      const page = await setup({}, true);
+      await page.goto(home + "image/");
+      await page.locator("#file").setInputFiles({name:"sample.pdf",mimeType:"application/pdf",
+        buffer:Buffer.from("JVBERi0xLjMKJZOMi54gUmVwb3J0TGFiIEdlbmVyYXRlZCBQREYgZG9jdW1lbnQgKG9wZW5zb3VyY2UpCjEgMCBvYmoKPDwKL0YxIDIgMCBSIC9GMiAzIDAgUgo+PgplbmRvYmoKMiAwIG9iago8PAovQmFzZUZvbnQgL0hlbHZldGljYSAvRW5jb2RpbmcgL1dpbkFuc2lFbmNvZGluZyAvTmFtZSAvRjEgL1N1YnR5cGUgL1R5cGUxIC9UeXBlIC9Gb250Cj4+CmVuZG9iagozIDAgb2JqCjw8Ci9CYXNlRm9udCAvSGVpc2VpTWluLVczIC9EZXNjZW5kYW50Rm9udHMgWyA8PAovQmFzZUZvbnQgL0hlaXNlaU1pbi1XMyAvQ0lEU3lzdGVtSW5mbyA8PAovT3JkZXJpbmcgKEphcGFuMSkgL1JlZ2lzdHJ5IChBZG9iZSkgL1N1cHBsZW1lbnQgMgo+PiAvRFcgMTAwMCAvRm9udERlc2NyaXB0b3IgPDwKL0FzY2VudCA3MjMgL0NhcEhlaWdodCA3MDkgL0Rlc2NlbnQgLTI0MSAvRmxhZ3MgNiAvRm9udEJCb3ggWyAtMTIzIC0yNTcgMTAwMSA5MTAgXSAvRm9udE5hbWUgL0hlaXNlaU1pbi1XMyAKICAvSXRhbGljQW5nbGUgMCAvU3RlbVYgNjkgL1R5cGUgL0ZvbnREZXNjcmlwdG9yIC9YSGVpZ2h0IDQ1MAo+PiAvU3VidHlwZSAvQ0lERm9udFR5cGUwIC9UeXBlIC9Gb250IAogIC9XIFsgMSBbIDI1MCAzMzMgNDA4IDUwMCBdIDUgWyA1MDAgODMzIDc3OCAxODAgMzMzIF0gMTAgWyAzMzMgNTAwIDU2NCAyNTAgMzMzIDI1MCAyNzggNTAwIF0gMTggMjYgNTAwIDI3IAogIDI4IDI3OCAyOSAzMSA1NjQgMzIgWyA0NDQgOTIxIDcyMiA2NjcgXSAzNiBbIDY2NyA3MjIgNjExIDU1NiA3MjIgXSA0MSAKICBbIDcyMiAzMzMgMzg5IDcyMiA2MTEgODg5IDcyMiBdIDQ4IFsgNzIyIDU1NiA3MjIgNjY3IDU1NiA2MTEgNzIyIF0gNTUgWyA3MjIgOTQ0IDcyMiBdIDU4IFsgNzIyIDYxMSAzMzMgNTAwIDMzMyA0NjkgNTAwIDMzMyA0NDQgNTAwIAogIDQ0NCA1MDAgNDQ0IDMzMyA1MDAgXSA3MyBbIDUwMCAyNzggXSA3NSAKICBbIDI3OCA1MDAgMjc4IDc3OCA1MDAgXSA4MCA4MiA1MDAgODMgWyAzMzMgMzg5IDI3OCA1MDAgXSA4NyBbIDUwMCA3MjIgNTAwIF0gOTAgWyA1MDAgNDQ0IDQ4MCAyMDAgNDgwIDMzMyBdIAogIDk3IFsgMjc4IF0gOTkgWyAyMDAgXSAxMDEgWyAzMzMgNTAwIF0gMTAzIFsgNTAwIDE2NyBdIDEwNyBbIDUwMCBdIAogIDEwOSBbIDUwMCAzMzMgXSAxMTEgWyAzMzMgNTU2IF0gMTEzIFsgNTU2IDUwMCBdIDExNyBbIDI1MCBdIDExOSBbIDM1MCAzMzMgNDQ0IF0gCiAgMTIzIFsgNTAwIF0gMTI2IFsgNDQ0IDMzMyBdIDEyOCAxMzcgMzMzIDEzOCBbIDEwMDAgODg5IDI3NiA2MTEgNzIyIDg4OSAzMTAgNjY3IDI3OCBdIDE0NyAKICBbIDI3OCA1MDAgNzIyIDUwMCA1NjQgNzYwIDU2NCA3NjAgXSAxNTcgMTU4IDMwMCAxNTkgWyA1MDAgMzAwIDc1MCBdIDE2MiAxNjMgNzUwIDE2NCAKICAxNjkgNzIyIDE3MCBbIDY2NyA2MTEgXSAxNzIgMTc0IDYxMSAxNzUgMTc4IDMzMyAKICAxNzkgMTg1IDcyMiAxODcgMTkxIDcyMiAxOTIgWyA1NTYgNDQ0IF0gMTk0IDIwMyAKICA0NDQgMjA0IDIwNyAyNzggMjA4IDIxNCA1MDAgMjE2IDIyMiA1MDAgCiAgMjIzIFsgNTU2IDcyMiA2MTEgNTAwIDM4OSA5ODAgNDQ0IF0gMjMxIFsgNTAwIF0gMzIzIFsgNTAwIF0gMzI1IFsgNTAwIF0gMzI3IDM4OSAKICA1MDAgXQo+PiBdIC9FbmNvZGluZyAvVW5pSklTLVVDUzItSCAvTmFtZSAvRjIgL1N1YnR5cGUgL1R5cGUwIC9UeXBlIC9Gb250Cj4+CmVuZG9iago0IDAgb2JqCjw8Ci9Db250ZW50cyA4IDAgUiAvTWVkaWFCb3ggWyAwIDAgMzAwIDgwIF0gL1BhcmVudCA3IDAgUiAvUmVzb3VyY2VzIDw8Ci9Gb250IDEgMCBSIC9Qcm9jU2V0IFsgL1BERiAvVGV4dCAvSW1hZ2VCIC9JbWFnZUMgL0ltYWdlSSBdCj4+IC9Sb3RhdGUgMCAvVHJhbnMgPDwKCj4+IAogIC9UeXBlIC9QYWdlCj4+CmVuZG9iago1IDAgb2JqCjw8Ci9QYWdlTW9kZSAvVXNlTm9uZSAvUGFnZXMgNyAwIFIgL1R5cGUgL0NhdGFsb2cKPj4KZW5kb2JqCjYgMCBvYmoKPDwKL0F1dGhvciAoYW5vbnltb3VzKSAvQ3JlYXRpb25EYXRlIChEOjIwMDAwMTAxMDAwMDAwKzAwJzAwJykgL0NyZWF0b3IgKGFub255bW91cykgL0tleXdvcmRzICgpIC9Nb2REYXRlIChEOjIwMDAwMTAxMDAwMDAwKzAwJzAwJykgL1Byb2R1Y2VyIChSZXBvcnRMYWIgUERGIExpYnJhcnkgLSBcKG9wZW5zb3VyY2VcKSkgCiAgL1N1YmplY3QgKHVuc3BlY2lmaWVkKSAvVGl0bGUgKHVudGl0bGVkKSAvVHJhcHBlZCAvRmFsc2UKPj4KZW5kb2JqCjcgMCBvYmoKPDwKL0NvdW50IDEgL0tpZHMgWyA0IDAgUiBdIC9UeXBlIC9QYWdlcwo+PgplbmRvYmoKOCAwIG9iago8PAovRmlsdGVyIFsgL0FTQ0lJODVEZWNvZGUgL0ZsYXRlRGVjb2RlIF0gL0xlbmd0aCAxNDEKPj4Kc3RyZWFtCkdhcj8oWW1RK0smNENsW0BTLmw+Mm5OXyooUXA5MEcmQSpRK1ImaWxoRllMTCJwWDU3bUxVUCJWZ2dYNTIiWV48IWFFSW03RyVodVglazovVGw6R1dqYVNEJidZTjhJbEllJCleWGUrdVU8ZyY+TV9jWVxhZExPNlVjQjY9XmZGUTlHIzk5SCUzXCh+PmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDkKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDYxIDAwMDAwIG4gCjAwMDAwMDAxMDIgMDAwMDAgbiAKMDAwMDAwMDIwOSAwMDAwMCBuIAowMDAwMDAxNzEyIDAwMDAwIG4gCjAwMDAwMDE5MDQgMDAwMDAgbiAKMDAwMDAwMTk3MiAwMDAwMCBuIAowMDAwMDAyMjMzIDAwMDAwIG4gCjAwMDAwMDIyOTIgMDAwMDAgbiAKdHJhaWxlcgo8PAovSUQgCls8MWMxNzgxOThmYmRmYTUxYjI1OTk1ZDg5ZDQxMDIwNDM+PDFjMTc4MTk4ZmJkZmE1MWIyNTk5NWQ4OWQ0MTAyMDQzPl0KJSBSZXBvcnRMYWIgZ2VuZXJhdGVkIFBERiBkb2N1bWVudCAtLSBkaWdlc3QgKG9wZW5zb3VyY2UpCgovSW5mbyA2IDAgUgovUm9vdCA1IDAgUgovU2l6ZSA5Cj4+CnN0YXJ0eHJlZgoyNTIzCiUlRU9GCg==","base64")});
+      await page.locator("#convert:enabled").click({timeout:15000});
+      const png = await download(page, page.locator("#download:enabled"), "sample_01.png");
+      await require("node:fs/promises").writeFile(path.join(results,"japanese.png"), png);
+      assert.deepEqual(errors, []);
+      return;
+    }
+    for (const width of [375,768]) {
+      const touch = await setup({hasTouch:true, viewport:{width,height:900}});
+      let touches = 0;
+      await touch.exposeFunction("countTap", () => { touches++; });
+      await touch.addInitScript(() => document.addEventListener("touchstart", () => window.countTap()));
+      await touch.goto(home);
+      for (const tool of ["image","merge","word"]) {
+        await touch.locator('a[href="./' + tool + '/"]').first().tap();
+        await touch.waitForURL(home + tool + "/");
+        assert.ok(await touch.evaluate(() => document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth), engine.name() + " " + tool + " " + width);
+        await touch.locator(".nav-link").tap();
+        await touch.waitForURL(home);
+      }
+      assert.ok(touches > 0, engine.name() + " touchstart " + width);
+      await touch.context().close();
+      assert.deepEqual(errors, []);
+    }
+    const page = await setup({});
+    await page.goto(home);
+    await layout(page, "home");
+    assert.deepEqual(errors, []);
+    for (const [tool, verify] of Object.entries({ image: checkImages, merge: checkMerge, word: checkWord })) {
+      await page.locator('a[href="./' + tool + '/"]').first().click();
+      await page.waitForURL(home + tool + "/");
+      await layout(page, tool);
+      assert.deepEqual(errors, []);
+      await verify(page);
+      if (tool === "image") await checkPassword(page);
+      if (tool === "merge") await checkOffline(page);
+      await page.locator('header a[href="../"]').first().click();
+      await page.waitForURL(home);
+      assert.deepEqual(errors, []);
+      console.log(tool + " passed");
+    }
+  } finally {
+    if (browser) await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+}
+
+smoke(chromium).then(() => process.env.CHECK_JAPANESE === "1" ? undefined : smoke(webkit)).catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

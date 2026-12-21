@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="PDFを好きな順番に並べ、端末内で1つのPDFにまとめる無料ツール。">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js; style-src 'self'; connect-src 'none'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'">
+<title>PDFを連結 | PDF道具箱</title>
+<link rel="icon" href="../assets/seed.svg">
+<link rel="stylesheet" href="../shared.css">
+<link rel="stylesheet" href="./style.css">
+<script defer src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI"></script>
+<script defer src="./merge-core.js"></script>
+<script defer src="./app.js"></script>
+</head>
+<body>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../assets/seed.svg" width="34" height="34" alt="">PDF道具箱</a>
+    <a class="nav-link" href="../">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+      道具一覧に戻る
+    </a>
+  </div>
+</header>
+<main class="wrap">
+<div class="tool-title">
+  <img src="../assets/merge.svg" width="120" height="96" alt="">
+  <div>
+    <div class="title-row"><h1>PDFを連結</h1><span class="badge">端末内で処理</span></div>
+    <p>2件以上のPDFを、上から順に1つにまとめます。</p>
+  </div>
+</div>
+  <noscript><p class="notice-warn">このツールを使うにはJavaScriptを有効にしてください。</p></noscript>
+  <section class="panel source" aria-labelledby="source-heading">
+    <div class="section-head">
+      <h2 id="source-heading"><span class="step">01</span>PDFを追加する</h2>
+      <span class="muted">複数選択OK</span>
+    </div>
+    <div id="drop-zone" class="drop">
+      <button type="button" id="choose" class="primary" disabled>PDFファイルを選択</button>
+      <p>または、ここにドラッグ＆ドロップ</p>
+      <input type="file" id="file-input" accept=".pdf,application/pdf" multiple hidden disabled>
+    </div>
+    <p class="privacy-note">PDFは送信しません。処理プログラムの読み込みにはインターネット接続が必要です。</p>
+    <p id="load-error" class="notice-warn" role="alert" hidden>連結機能を読み込めませんでした。ネット接続を確認して再読み込みしてください。</p>
+    <button type="button" id="reload" class="btn secondary" hidden>ページを再読み込み</button>
+  </section>
+  <div class="workspace">
+    <section class="panel files" aria-labelledby="files-heading">
+      <div class="section-head">
+        <h2 id="files-heading"><span class="step">02</span>順番を整える</h2>
+        <span id="file-count" class="count">0件</span>
+      </div>
+      <div class="toolbar">
+        <button type="button" class="btn secondary small" id="sort" disabled>名前順</button>
+        <button type="button" class="btn secondary small danger" id="clear" disabled>すべて削除</button>
+      </div>
+      <div id="empty" class="empty">
+        <p>まだPDFがありません</p>
+        <span>追加したファイルがここに並びます。</span>
+      </div>
+      <ol id="file-list" class="file-list" aria-label="結合する順番"></ol>
+      <p id="order-hint" class="muted" hidden>ドラッグ、または上へ・下へボタンで並べ替えられます。上から順に結合します。</p>
+    </section>
+    <section class="panel output" aria-labelledby="output-heading">
+      <div class="section-head">
+        <h2 id="output-heading"><span class="step">03</span>結合して保存</h2>
+      </div>
+      <div class="totals">
+        <div><span>ファイル</span><strong id="total-files">0</strong><small>件</small></div>
+        <div><span>確認済みページ</span><strong id="total-pages">0</strong><small>ページ</small></div>
+        <div><span>入力容量</span><strong id="total-size">0 B</strong></div>
+      </div>
+      <p id="summary-note" class="muted"></p>
+      <label for="output-name">保存ファイル名</label>
+      <div class="filename-field"><input type="text" id="output-name" value="merged" maxlength="180" autocomplete="off" spellcheck="false"><span>.pdf</span></div>
+      <p class="muted name-preview">保存名：<span id="name-preview">merged.pdf</span></p>
+      <p id="size-warning" class="notice-warn" hidden>入力容量が100 MB以上です。端末によってはメモリ不足になることがあります。</p>
+      <button type="button" class="btn primary merge" id="merge" disabled>PDFを結合する</button>
+      <progress id="progress" max="1" value="0" aria-label="PDF処理の進捗" hidden></progress>
+      <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true">PDFを2件以上追加してください。</p>
+      <div id="result" class="result" hidden>
+        <p class="result-title">✓ 結合が完了しました</p>
+        <p id="result-info"></p>
+        <a id="download" class="btn primary" download>PDFを保存する</a>
+        <p class="muted">保存先や保存完了は、お使いのブラウザーで確認してください。</p>
+      </div>
+    </section>
+  </div>
+  <section class="help" aria-labelledby="help-heading">
+    <h2 id="help-heading">ご利用前に</h2>
+    <p>ページの大きさや向きは元のPDFに従います。パスワード保護されたPDFは結合できません。しおり・電子署名・入力フォーム等の文書全体の機能は保持を保証しません。このツールはPDFの無害化・ウイルス検査を行うものではありません。信頼できるPDFを使い、重要書類は結合後に内容を確認してください。</p>
+    <p>ファイルはこのページを閉じると失われます。結合したPDFは保存してください。PDFの内容やファイル名を保存・送信する機能はありません。</p>
+  </section>
+</main>
+<footer class="credit">© 2026 まなびたね</footer>
+</body>
+</html>

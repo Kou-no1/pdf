@@ -1,0 +1,48 @@
+button,input{font:inherit}
+button{cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.5}
+.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.muted{font-size:.84rem}
+.small{font-size:.84rem;padding:8px 12px;min-height:44px}
+.workspace{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;margin-top:18px;align-items:start}
+.count{background:#e9eef3;color:var(--ink);border-radius:8px;padding:6px 10px;font-weight:700;font-size:.85rem;white-space:nowrap}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:13px}
+.empty{text-align:center;border:1px dashed var(--line);border-radius:10px;padding:32px 10px;background:#fafbfd;color:var(--muted)}
+.empty p{font-weight:700;color:var(--ink)}.empty span{font-size:.85rem}
+.file-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.file-row{min-width:0;border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;background:#fff}
+.grip[draggable=true]{cursor:grab;user-select:none;touch-action:none}.grip[draggable=true]:active{cursor:grabbing}
+.file-row.drag-target{outline:2px dashed var(--accent);outline-offset:1px;background:var(--soft)}
+.file-row.error{border-color:#c8797f;background:#fffafa}
+.index{display:grid;place-items:center;align-self:start;min-width:32px;height:32px;background:#edf1f6;border-radius:8px;color:var(--ink);font-size:.83rem;font-weight:800}
+.file-detail{min-width:0}.file-name{font-size:.94rem;font-weight:700;overflow-wrap:anywhere}
+.file-meta{display:flex;flex-wrap:wrap;gap:2px 9px;font-size:.79rem;color:var(--muted)}
+.file-state{font-size:.78rem;font-weight:700;color:var(--accent)}
+.error .file-state{color:var(--danger);overflow-wrap:anywhere}
+.pending .file-state{color:var(--muted)}
+.controls{grid-column:2;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:3px}
+.controls .btn{font-size:.76rem;padding:6px 9px;min-height:44px}
+.grip{color:var(--muted);font-size:1.2rem;margin-right:auto;display:inline-grid;place-items:center;min-width:34px;min-height:44px}
+#order-hint{margin-top:12px}
+.totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:8px}
+.totals div{padding:12px 8px;border-radius:9px;background:#f2f5f8;min-width:0}
+.totals span{display:block;color:var(--muted);font-size:.72rem;line-height:1.35;min-height:20px}
+.totals strong{font-size:clamp(1rem,2.4vw,1.4rem);line-height:1.35;overflow-wrap:anywhere;color:var(--ink);font-variant-numeric:tabular-nums}
+.totals small{font-size:.69rem;margin-left:3px;color:var(--muted)}
+#summary-note{margin-bottom:18px;min-height:1.3em}
+label{display:block;font-weight:700;font-size:.88rem;margin-bottom:6px}
+.filename-field{display:flex;align-items:center;border:1px solid #aeb9c5;border-radius:8px;min-width:0;background:#fff}
+.filename-field input{flex:1;min-width:0;border:0;border-radius:8px 0 0 8px;padding:11px;color:var(--ink);background:#fff}
+.filename-field>span{flex:none;white-space:nowrap;padding-right:12px;color:var(--muted)}
+.name-preview{margin-top:6px;overflow-wrap:anywhere}
+.notice-warn{font-size:.86rem;background:#fff3d9;border:1px solid #dec28c;color:#6c4706;border-radius:8px;padding:11px;margin:12px 0}
+.merge{width:100%;margin-top:19px;min-height:52px}
+.status{margin-top:11px;color:var(--muted);font-size:.86rem;overflow-wrap:anywhere}
+.status.error{color:#9b2832;font-weight:700}.status.success{color:var(--accent);font-weight:700}
+.result{background:var(--soft);border:1px solid #b5d9ca;border-radius:12px;padding:14px;margin-top:14px}
+.result-title{font-weight:800;color:var(--accent)}#result-info{margin:5px 0 12px;font-size:.87rem}
+.result .btn{width:100%;background:var(--accent)}.result .btn:hover{background:#114d3d}.result .muted{margin-top:9px}
+.help{margin-top:22px;padding:0 4px;color:var(--muted)}.help h2{font-size:.98rem;color:var(--ink);margin-bottom:5px}.help p{font-size:.82rem;margin-top:7px}
+@media(min-width:1080px){.output{position:sticky;top:18px}}
+@media(max-width:760px){.workspace{grid-template-columns:1fr}.totals strong{font-size:1.3rem}}
+@media(max-width:360px){.panel{padding:13px}.section-head{gap:6px}.file-row{padding:9px;gap:5px}.controls .btn{padding:6px 7px}.totals div{padding:9px 6px}.totals span{font-size:.67rem}.totals strong{font-size:1.1rem}.grip{display:none}}
