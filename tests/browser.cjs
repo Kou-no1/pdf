@@ -318,6 +318,7 @@ async function checkDocx(page) {
   assert.match(await page.locator("#summary").textContent(),/画像 2ページ/);
   const mixed = await JSZip.loadAsync(await download(page,save,"図.docx"));
   assert.ok(mixed.file("word/media/page2.jpg"));
+  assert.match(await mixed.file("word/document.xml").async("text"), /w:pageBreakBefore/);
   await page.locator("#visual").check();
   await page.locator("#range").fill("１");
   await convert.click();
@@ -325,6 +326,10 @@ async function checkDocx(page) {
   const one = await JSZip.loadAsync(await download(page,save,"図.docx"));
   assert.equal((await one.file("word/media/page1.jpg").async("nodebuffer")).readUInt16BE(0),0xffd8);
   assert.equal(one.file("word/media/page2.jpg"),null);
+  await file.setInputFiles({name:"破損.pdf",mimeType:"application/pdf",buffer:Buffer.from("invalid")});
+  await convert.click();
+  await page.getByText(/PDFを開けません/).waitFor();
+  assert.ok(await save.isHidden());
 }
 
 async function checkWord(page) {
