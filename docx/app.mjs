@@ -1,5 +1,6 @@
 import { engine, zipEngine, CDN } from "../engines.mjs";
 import { fitPage, parsePages, safeBase } from "../image/core.mjs";
+import {straighten} from "./deskew.mjs";
 import { build, lines } from "./core.mjs";
 
 const $ = id => document.getElementById(id);
@@ -18,7 +19,7 @@ function addDraft(number, image, text) {
   const article = document.createElement("article");
   const source = document.createElement("details");
   const heading = document.createElement("summary");
-  heading.textContent = number + "ページ目の原稿を見る";
+  heading.textContent = number + "ページ目の原稿を見る" + (image.angle ? "（補正 " + image.angle + "°）" : "");
   const img = document.createElement("img");
   img.alt = number + "ページ目の原稿";
   img.loading = "lazy";
@@ -65,9 +66,10 @@ async function snapshot(page, ocr) {
   canvas.height = height;
   try {
     await page.render({canvasContext:canvas.getContext("2d"),viewport:page.getViewport({scale}),background:"white"}).promise;
+    const angle = ocr && $("deskew").checked ? straighten(canvas,$("vertical").checked) : 0;
     const blob = await new Promise(resolve => canvas.toBlob(resolve,"image/jpeg",.9));
     if (!blob || blob.type !== "image/jpeg") throw Error();
-    return {width,height,jpeg:new Uint8Array(await blob.arrayBuffer())};
+    return {width:canvas.width,height:canvas.height,angle,jpeg:new Uint8Array(await blob.arrayBuffer())};
   } finally {
     canvas.width = canvas.height = 0;
   }
@@ -102,7 +104,7 @@ async function convert() {
       problem = "OCRを準備できません。通信環境を確認し、新しいブラウザーで再度お試しください。";
       say("日本語の認識プログラムと辞書を準備しています…");
       const {startOCR} = await import("./ocr.mjs");
-      recognize = await startOCR(signal);
+      recognize = await startOCR(signal,$("vertical").checked);
     }
     const visual = $("visual").checked;
     const pages = [], images = [];
@@ -110,7 +112,7 @@ async function convert() {
     for (const n of numbers) {
       problem = n + "ページ目の変換に失敗しました。ページ指定を変更してお試しください。";
       signal.throwIfAborted();
-      say((ocr ? "文字を読み取り中 " : "変換中 ") + (pages.length + 1) + " / " + numbers.length);
+      say((ocr ? "文字を読み取り中 " : "変換中 ") + ((ocr ? drafts.length : pages.length) + 1) + " / " + numbers.length);
       const page = await pdf.getPage(n);
       try {
         if (ocr) {
@@ -208,6 +210,7 @@ $("file").onchange = e => { select(e.target.files); e.target.value = ""; };
 $("work").oninput = () => {
   clearReview();
   clearResult();
+  $("ocrOptions").hidden = !$("ocr").checked;
   $("convert").textContent = $("ocr").checked ? "文字を読み取る" : "Wordに変換";
   say(file.name);
 };

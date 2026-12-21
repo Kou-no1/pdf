@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="表の行と列を読み取り、セルを修正してExcel形式で保存します。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/ https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js 'wasm-unsafe-eval'; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' blob: data:; font-src 'self' blob: data: https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/standard_fonts/; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>PDFをExcelに | PDF道具箱</title>
+<link rel="icon" href="../assets/seed.svg">
+<link rel="stylesheet" href="../shared.css">
+<link rel="stylesheet" href="../editor/style.css">
+<link rel="stylesheet" href="../tools/style.css">
+<script src="../transfer.js"></script>
+</head>
+<body data-tool="excel">
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../assets/seed.svg" width="34" height="34" alt="">PDF道具箱</a>
+    <a class="nav-link" href="../">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+      道具一覧に戻る
+    </a>
+  </div>
+</header>
+<main class="wrap">
+<div class="tool-title">
+  <img src="../assets/excel.svg" width="120" height="96" alt="">
+  <div>
+    <div class="title-row"><h1>PDFをExcelに</h1><span class="badge">端末内で処理</span></div>
+    <p>表の行と列を読み取り、セルを修正してExcel形式で保存します。</p>
+  </div>
+</div>
+<noscript>JavaScriptを有効にしてください。</noscript>
+<section class="panel">
+  <h2><span class="step">01</span>PDFを選択</h2>
+  <div class="drop" id="drop">
+    <input hidden type="file" id="file" accept="application/pdf,.pdf">
+    <button class="primary" id="choose" disabled>PDFを選択</button>
+    <p>または、ここにドラッグ＆ドロップ</p>
+  </div>
+  <p class="privacy-note">50 MiB・200ページまで。保護されたPDFには非対応です。ファイルとファイル名は送信しません。</p>
+</section>
+<p id="status" role="status" tabindex="-1">PDFを選択してください。</p>
+<button id="cancel" hidden>処理を中止</button>
+<section class="panel" id="work" hidden>
+<h2 tabindex="-1" id="settings"><span class="step">02</span>表を選ぶ</h2>
+<div class="row"><label>読み取るページ <input id="page" type="number" min="1" value="1"></label></div>
+<fieldset><legend>表の読み取り方法</legend>
+<label><input type="radio" name="source" value="text" checked>PDFの文字を使用</label>
+<label><input type="radio" name="source" value="scan">スキャンした表をOCR</label>
+</fieldset>
+<p>1回に1ページ。罫線のある表に向いています。罫線がない場合は文字の位置から推定します。セルの結合、色、数式は再現しません。</p>
+<label><input id="deskew" type="checkbox" checked>OCR時に傾きを自動補正</label>
+<div class="row"><button id="read" class="primary">表を読み取る</button></div>
+<div id="review" hidden>
+  <h2 tabindex="-1" id="reviewTitle"><span class="step">03</span>セルを確認・修正</h2>
+  <details><summary>元のページを表示</summary><canvas id="preview"></canvas></details>
+  <p id="method" class="note"></p>
+  <p>原稿と照らし合わせてください。先頭のゼロや記号を保つため、すべて文字列として保存します。</p>
+  <div class="row"><button id="addRow">行を追加</button><button id="addCol">列を追加</button><span id="shape"></span></div>
+  <div class="viewport" tabindex="0"><table id="cells"></table></div>
+  <button id="make" class="primary">Excelを作成</button>
+</div>
+</section>
+<section class="panel" id="result" hidden>
+  <h2>作成結果</h2>
+  <p id="summary"></p>
+  <a class="primary" id="download">Excelを保存</a>
+  <div id="next"></div>
+</section>
+</main>
+<footer class="credit">© 2026 まなびたね</footer>
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>

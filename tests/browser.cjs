@@ -11,6 +11,7 @@ const versions = require("../package.json").devDependencies;
 const root = path.resolve(__dirname, "..");
 const results = path.join(root, "test-results");
 const types = {
+  ".png":"image/png", ".webmanifest":"application/manifest+json",
   ".html": "text/html", ".css": "text/css", ".svg": "image/svg+xml",
   ".mjs": "text/javascript", ".js": "text/javascript"
 };
@@ -18,7 +19,7 @@ const types = {
 // Use the same subdirectory as Pages. Only serve the application's static assets.
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
-  if (!/^\/pdf\/(?:image\/|merge\/|word\/|pages\/|editor\/|docx\/|photos\/|assets\/)?[a-zA-Z0-9_.-]*$/.test(url.pathname)) {
+  if (!/^\/pdf\/(?:image\/|merge\/|word\/|pages\/|tools\/|print\/|excel\/|mark\/|editor\/|docx\/|photos\/|assets\/)?[a-zA-Z0-9_.-]*$/.test(url.pathname)) {
     return res.writeHead(404).end();
   }
   const file = url.pathname.slice(5) + (url.pathname.endsWith("/") ? "index.html" : "");
@@ -38,6 +39,8 @@ function dependencies() {
   const jszip = "https://cdn.jsdelivr.net/npm/jszip@" + versions.jszip + "/dist/jszip.min.js";
   const lib = "https://unpkg.com/pdf-lib@" + versions["pdf-lib"] + "/dist/pdf-lib.min.js";
   return new Map([
+    ["https://cdn.jsdelivr.net/npm/@tesseract.js-data/jpn_vert@" + versions["@tesseract.js-data/jpn_vert"] + "/4.0.0_best_int/jpn_vert.traineddata.gz",
+      require.resolve("@tesseract.js-data/jpn_vert/4.0.0_best_int/jpn_vert.traineddata.gz")],
     ["https://cdn.jsdelivr.net/npm/tesseract.js-core@" + versions["tesseract.js-core"] + "/tesseract-core-lstm.wasm.js",
       require.resolve("tesseract.js-core/tesseract-core-lstm.wasm.js")],
     ["https://cdn.jsdelivr.net/npm/@tesseract.js-data/jpn@" + versions["@tesseract.js-data/jpn"] + "/4.0.0_best_int/jpn.traineddata.gz",
@@ -383,6 +386,164 @@ async function checkOCR(page) {
   assert.equal(await page.locator("#drafts textarea").count(),0);
 }
 
+async function checkPrint(page) {
+  const sample=await PDFDocument.create();
+  const png=await page.evaluate(()=>{
+    const canvas=document.createElement("canvas");
+    canvas.width=900;
+    canvas.height=1200;
+    const ctx=canvas.getContext("2d");
+    ctx.fillStyle="white";
+    ctx.fillRect(0,0,900,1200);
+    for (let i=0;i<900;i++) {
+      ctx.fillStyle="hsl("+i+" 50% 50%)";
+      ctx.fillRect(i,i,1,150);
+    }
+    return canvas.toDataURL();
+  });
+  const img=await sample.embedPng(png);
+  sample.addPage([180,240]).drawImage(img,{width:180,height:240});
+  const input=Buffer.from(await sample.save());
+  await page.locator("#file").setInputFiles({name:"画像.pdf",mimeType:"application/pdf",buffer:input});
+  await page.locator('[value="small"]').check();
+  await page.locator("#make").click();
+  const small=await download(page,page.locator("#download"),"画像_印刷.pdf");
+  assert.ok(small.length<input.length);
+  await page.locator('[value="none"]').check();
+  await page.locator("#file").setInputFiles({name:"配布.pdf",mimeType:"application/pdf",buffer:fixture()});
+  await page.locator('[value="two"]').check();
+  await page.locator("#numbers").check();
+  await page.locator("#start").fill("12");
+  await page.locator("#start").blur();
+  await layout(page,"print-ready");
+  for (const [mode,quality,w,h,count] of [["two","none",1191,842,1],["four","normal",595,842,1],["one","small",200,100,2]]) {
+    await page.locator('[value="'+mode+'"]').check();
+    await page.locator('[value="'+quality+'"]').check();
+    await page.locator("#make").click();
+    const out=await PDFDocument.load(await download(page,page.locator("#download"),"配布_印刷.pdf"));
+    assert.equal(out.getPageCount(),count);
+    assert.equal(Math.round(out.getPage(0).getWidth()),w);
+    assert.equal(Math.round(out.getPage(0).getHeight()),h);
+    if (quality==="none") {
+      const {decodePDFRawStream}=require("pdf-lib");
+      const streams=out.getPage(0).node.Contents();
+      const content=Buffer.from(decodePDFRawStream(streams.lookup(0)).decode()).toString();
+      assert.match(content,/3132/); // start number 12
+    }
+  }
+}
+
+async function checkMark(page) {
+  const src=await PDFDocument.create();
+  src.setTitle("SENSITIVE");
+  const sheet=src.addPage([300,180]);
+  sheet.drawText("SENSITIVE",{x:95,y:85,size:14});
+  src.addPage([300,180]);
+  await page.locator("#file").setInputFiles({name:"名簿.pdf",mimeType:"application/pdf",buffer:Buffer.from(await src.save())});
+  await page.locator("#canvas").waitFor();
+  await layout(page,"mark-ready");
+  await page.setViewportSize({width:1000,height:1000});
+  await page.locator("#zoom").check();
+  await page.locator('[value="pan"]').check();
+  await page.locator("#canvas").click();
+  assert.ok(await page.locator("#make").isDisabled());
+  await page.locator("#zoom").uncheck();
+  for (const pen of ["circle","arrow","highlight","text","black"]) {
+    await page.locator('[value="'+pen+'"]').check();
+    if (pen==="text") await page.locator("#caption").fill("確認");
+    const canvas=page.locator("#canvas");
+    await canvas.scrollIntoViewIfNeeded();
+    const box=await canvas.boundingBox();
+    await page.mouse.move(box.x+box.width*.2,box.y+box.height*.3);
+    await page.mouse.down();
+    await page.mouse.move(box.x+box.width*.8,box.y+box.height*.7);
+    await page.mouse.up();
+  }
+  await page.locator("#undo").click();
+  assert.match(await page.locator("#count").innerText(),/黒塗り0件/);
+  await page.locator("#redo").click();
+  await page.locator("#nextPage").click();
+  await page.locator("#prev:enabled").click();
+  await page.locator("#make").click();
+  const bytes=await download(page,page.locator("#download"),"黒塗り済み.pdf");
+  const out=await PDFDocument.load(bytes);
+  assert.equal(out.getPageCount(),2);
+  assert.equal(out.getTitle(),undefined);
+  const {PDFName,decodePDFRawStream,PDFRawStream}=require("pdf-lib");
+  let images=0;
+  for (const [,obj] of out.context.enumerateIndirectObjects()) {
+    if (!(obj instanceof PDFRawStream)) continue;
+    const raw=Buffer.from(decodePDFRawStream(obj).decode());
+    if (obj.dict.get(PDFName.of("Subtype"))?.toString()==="/Image") {
+      if (images++===0) {
+        const w=obj.dict.get(PDFName.of("Width")).asNumber();
+        const h=obj.dict.get(PDFName.of("Height")).asNumber();
+        assert.equal(raw.length,w*h*3);
+        for (let y=Math.ceil(h*.32);y<h*.68;y++)
+          assert.ok(raw.subarray((y*w+Math.ceil(w*.22))*3,(y*w+Math.floor(w*.78))*3).every(v=>v===0));
+        assert.equal(raw[0],255);
+      }
+    } else {
+      assert.doesNotMatch(raw.toString("latin1"),/SENSITIVE|53454E534954495645|\bBT\b/i);
+    }
+  }
+  assert.equal(images,2);
+}
+
+async function checkExcel(page) {
+  const source=await PDFDocument.create();
+  const sheet=source.addPage([360,160]);
+  for (const x of [20,180,340]) sheet.drawLine({start:{x,y:20},end:{x,y:140},thickness:2});
+  for (const y of [20,80,140]) sheet.drawLine({start:{x:20,y},end:{x:340,y},thickness:2});
+  for (const [x,y,text] of [[40,103,"Name"],[200,103,"ID"],[40,43,"Test"],[200,43,"001"]])
+    sheet.drawText(text,{x,y,size:16});
+  await page.locator("#file").setInputFiles({name:"資料.pdf",mimeType:"application/pdf",buffer:Buffer.from(await source.save())});
+  await page.locator("#read").click();
+  const first=page.getByLabel("A1",{exact:true});
+  await first.waitFor();
+  assert.equal(await first.inputValue(),"Name");
+  assert.equal(await page.getByLabel("B2",{exact:true}).inputValue(),"001");
+  await layout(page,"excel-ready");
+  await first.fill("=1+2&<");
+  await page.locator("#make").click();
+  const zip=await JSZip.loadAsync(await download(page,page.locator("#download"),"資料_表.xlsx"));
+  const xml=await zip.file("xl/worksheets/sheet1.xml").async("text");
+  assert.match(xml,/=1\+2&amp;&lt;/);
+  assert.doesNotMatch(xml,/<f>/);
+  await page.locator("#addRow").click();
+  assert.ok(await page.locator("#download").isHidden());
+  await page.locator('[value="scan"]').check();
+  await page.locator("#read").click();
+  await first.waitFor();
+  assert.equal(await page.locator("#shape").textContent(),"2行 × 2列");
+}
+
+async function verticalScan(page) {
+  const source=await PDFDocument.create();
+  const png=await page.evaluate(()=>{
+    const c=document.createElement("canvas");
+    c.width=270;c.height=960;
+    const ctx=c.getContext("2d");
+    ctx.fillStyle="white";
+    ctx.fillRect(0,0,270,960);
+    ctx.font='72px "Noto Sans CJK JP",sans-serif';
+    ctx.fillStyle="black";
+    Array.from("日本語の学習資料").forEach((glyph,i)=>ctx.fillText(glyph,96,130+90*i));
+    return c.toDataURL();
+  });
+  const image=await source.embedPng(png);
+  source.addPage([81,288]).drawImage(image,{width:81,height:288});
+  await page.locator("#file").setInputFiles({name:"縦.pdf",mimeType:"application/pdf",buffer:Buffer.from(await source.save())});
+  await page.locator("#ocr").check();
+  await page.locator("#vertical").check();
+  await page.locator("#convert").click();
+  await page.locator("#page-1").waitFor({timeout:45000});
+  const text=await page.locator("#page-1").inputValue();
+  console.log("Vertical scan",text);
+  assert.match(text.replace(/\s/g,""),/日本語/);
+}
+
+
 async function checkWord(page) {
   const link = page.locator('a[href="https://docx2pdf-c04c.onrender.com/"]');
   assert.ok(await link.isVisible());
@@ -427,7 +588,7 @@ async function smoke(engine) {
     browser = await engine.launch();
     console.log(engine.name());
     async function setup(options, live = false) {
-      const context = await browser.newContext({ ...options, acceptDownloads: true, serviceWorkers: "block" });
+      const context = await browser.newContext({ acceptDownloads: true, serviceWorkers: "block", ...options });
       await context.route(/^https?:/, route => {
         const request = route.request();
         const url = request.url();
@@ -439,7 +600,7 @@ async function smoke(engine) {
           }
           const base = "https://cdn.jsdelivr.net/npm/pdfjs-dist@" + versions["pdfjs-dist"] + "/";
           const resource = url.slice(base.length);
-          if (url.startsWith(base) && /^(cmaps|standard_fonts)\/[a-zA-Z0-9_.-]+$/.test(resource)) {
+          if (url.startsWith(base) && /^(cmaps|standard_fonts|wasm|iccs)\/[a-zA-Z0-9_.-]+$/.test(resource)) {
             return route.fulfill({path:path.join(root,"node_modules/pdfjs-dist",resource),
               contentType:"application/octet-stream",headers:{"Access-Control-Allow-Origin":"*"}});
           }
@@ -480,7 +641,7 @@ async function smoke(engine) {
       await touch.exposeFunction("countTap", () => { touches++; });
       await touch.addInitScript(() => document.addEventListener("touchstart", () => window.countTap()));
       await touch.goto(home);
-      for (const tool of ["image","merge","word","pages","photos","docx"]) {
+      for (const tool of ["image","merge","word","pages","photos","docx","print","mark","excel"]) {
         await touch.locator('a[href="./' + tool + '/"]').first().tap();
         await touch.waitForURL(home + tool + "/");
         assert.ok(await touch.evaluate(() => document.documentElement.scrollWidth <=
@@ -496,13 +657,13 @@ async function smoke(engine) {
     await page.goto(home);
     await layout(page, "home");
     assert.deepEqual(errors, []);
-    for (const [tool, verify] of Object.entries({ image: checkImages, merge: checkMerge, word: checkWord, pages: checkPages, photos: checkPhotos, docx: checkDocx })) {
+    for (const [tool, verify] of Object.entries({ image: checkImages, merge: checkMerge, word: checkWord, pages: checkPages, photos: checkPhotos, docx: checkDocx, print: checkPrint, mark: checkMark, excel: checkExcel })) {
       await page.locator('a[href="./' + tool + '/"]').first().click();
       await page.waitForURL(home + tool + "/");
       await layout(page, tool);
       assert.deepEqual(errors, []);
       await verify(page);
-      if (tool === "docx") await checkOCR(page);
+      if (tool === "docx") { await checkOCR(page); await verticalScan(page); }
       if (tool === "image") await checkPassword(page);
       if (tool === "merge") await checkOffline(page);
       await page.locator('header a[href="../"]').first().click();
@@ -510,6 +671,34 @@ async function smoke(engine) {
       assert.deepEqual(errors, []);
       console.log(tool + " passed");
     }
+    if (engine===chromium) {
+      const app=await setup({serviceWorkers:"allow"});
+      await app.goto(home);
+      await app.locator("#prepare").click();
+      await app.getByText(/オフライン用の保存が完了しました/).waitFor({timeout:60000});
+      const ctx=app.context();
+      await ctx.unrouteAll({behavior:"wait"});
+      await ctx.setOffline(true);
+      const keys=()=>app.evaluate(async ()=>(await caches.keys()).sort().map(String));
+      const cache=await keys();
+      assert.equal(cache.length,1);
+      const saved=()=>app.evaluate(async ()=>(await (await caches.open((await caches.keys())[0])).keys()).map(r=>r.url).sort());
+      const before=await saved();
+      assert.ok(before.length>50 && before.every(url=>!url.includes("?")));
+      await app.reload();
+      for (const tool of ["image","merge","word","pages","photos","print","mark","excel","docx"]) {
+        await app.goto(home+tool+"/");
+        await app.locator("h1").waitFor();
+        if (tool!=="word") await app.locator("#choose:enabled").waitFor();
+      }
+      await checkDocx(app);
+      await checkOCR(app);
+      assert.deepEqual(await saved(),before);
+      assert.deepEqual(errors,[]);
+      console.log("Offline Japanese PDF, OCR, DOCX and static-only cache passed");
+      await ctx.close();
+    }
+
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));

@@ -2,11 +2,13 @@
   "name": "manabitane-pdf",
   "private": true,
   "scripts": {
-    "test": "node --test docx/core.test.mjs editor/core.test.mjs image/core.test.mjs merge/tests/core.test.cjs merge/tests/real-pdf.test.cjs",
+    "offline": "node tests/release.cjs",
+    "test": "node tests/release.cjs --check && node --test tests/tools.test.mjs docx/core.test.mjs editor/core.test.mjs image/core.test.mjs merge/tests/core.test.cjs merge/tests/real-pdf.test.cjs",
     "test:browser": "node tests/browser.cjs"
   },
   "devDependencies": {
     "@tesseract.js-data/jpn": "1.0.0",
+    "@tesseract.js-data/jpn_vert": "1.0.0",
     "jszip": "3.10.1",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.5.438",

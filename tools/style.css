@@ -1,0 +1,28 @@
+.panel fieldset { margin:14px 0; padding:12px }
+legend { font-weight:750 }
+fieldset label { border:1px solid var(--line); border-radius:12px; padding:10px; margin:4px 2px }
+fieldset label:has(:checked) { background:var(--soft); border-color:var(--accent); color:var(--accent) }
+.row input[type=number] { width:6em }
+#work button.primary, #download, #cancel { margin-top:14px }
+#cancel { margin-bottom:12px }
+.note, .notice { font-size:.95rem; padding:12px; border-radius:10px; background:var(--soft); margin:12px 0 }
+.notice { background:#fff4db; color:#743806 }
+.viewport { overflow:auto; max-height:76vh; margin:12px 0; border:1px solid var(--line); border-radius:10px; background:#e7eee9 }
+canvas { display:block; width:100%; max-width:850px; height:auto; margin:auto }
+#canvas { cursor:crosshair; touch-action:none; user-select:none }
+#canvas.zoom { width:150%; max-width:none }
+#palette label:has([value=black]:checked) { background:#16242a; color:white }
+table { border-collapse:collapse; background:white }
+td, th { border:1px solid var(--line); padding:0 }
+th { background:var(--soft); min-width:44px; padding:5px }
+td input[type=text] { border-radius:0; border:none; min-width:9em; width:10em }
+td input:focus { outline-offset:-3px }
+#preview { max-width:100% }
+#status:focus { outline:none }
+#caption { width:13em }
+.row label { max-width:100% }
+#work.busy { opacity:.75 }
+#status { scroll-margin:12px }
+
+#canvas.pan { touch-action:auto; cursor:grab }
+#canvas.pan:active { cursor:grabbing }

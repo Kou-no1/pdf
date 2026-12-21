@@ -6,8 +6,14 @@ const resources = [
     "sha384-OlgrInD77KoJd+WsE8cHWtmI3mKzvi69lIv6JSH3t3bFDa4/vH8MaxvO1mdX3UQ3"]
 ];
 
-export async function startOCR(signal) {
-  const [script, language] = await Promise.all(resources.map(async ([path, integrity]) => {
+const verticalModel = [
+  "@tesseract.js-data/jpn_vert@1.0.0/4.0.0_best_int/jpn_vert.traineddata.gz",
+  "sha384-MSOy9NMSEWh59UqlQMUxPRgz3NKZvV2xkNk/0KGL/4whxYbeldVWl+dpRXxkgw+2"
+];
+
+export async function startOCR(signal,vertical=false) {
+  const files = vertical ? [resources[0],verticalModel] : resources;
+  const [script, language] = await Promise.all(files.map(async ([path, integrity]) => {
     const response = await fetch("https://cdn.jsdelivr.net/npm/" + path, {
       integrity, credentials:"omit", referrerPolicy:"no-referrer", signal
     });
@@ -35,8 +41,11 @@ export async function startOCR(signal) {
       worker.postMessage(data,transfer);
     });
   }
-  await request({script,language},[script,language]);
-  return async jpeg => normalizeJapanese((await request({jpeg})).text);
+  await request({script,language,vertical},[script,language]);
+  return async (jpeg,mode="page") => {
+    const reply=await request({jpeg,mode});
+    return mode==="words" ? reply.tsv : normalizeJapanese(reply.text);
+  };
 }
 
 // Tesseract can insert a space between each Japanese glyph. Retain Latin
