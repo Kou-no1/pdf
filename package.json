@@ -2,7 +2,7 @@
   "name": "manabitane-pdf",
   "private": true,
   "scripts": {
-    "test": "node --test editor/core.test.mjs image/core.test.mjs merge/tests/core.test.cjs merge/tests/real-pdf.test.cjs",
+    "test": "node --test docx/core.test.mjs editor/core.test.mjs image/core.test.mjs merge/tests/core.test.cjs merge/tests/real-pdf.test.cjs",
     "test:browser": "node tests/browser.cjs"
   },
   "devDependencies": {

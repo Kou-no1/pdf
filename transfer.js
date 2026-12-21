@@ -1,6 +1,6 @@
 // A one-use same-origin channel. Only a random handle travels in the fragment.
 window.ToolboxTransfer = (() => {
-  const labels = {pages:"ページを編集", merge:"別のPDFと連結", image:"画像に変換", photos:"選択画像をPDFに"};
+  const labels = {docx:"Wordに変換", pages:"ページを編集", merge:"別のPDFと連結", image:"画像に変換", photos:"選択画像をPDFに"};
   function receive(tool, load) {
     const token = location.hash.slice(1);
     if (!/^transfer-[a-f0-9-]{36}$/.test(token) || !window.BroadcastChannel) return;
@@ -23,7 +23,7 @@ window.ToolboxTransfer = (() => {
     const hint = document.createElement("p");
     hint.textContent="続けて使う（新しいタブ）";
     box.append(hint);
-    for (const target of source==="image" ? ["photos"] : ["pages","merge","image"]) {
+    for (const target of source==="image" ? ["photos"] : ["pages","merge","image","docx"]) {
       if (source===target) continue;
       const button = document.createElement("button");
       button.type="button";
