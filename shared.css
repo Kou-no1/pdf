@@ -126,3 +126,6 @@ a { color: inherit; text-decoration: none }
 .danger{color:var(--danger)}
 progress{display:block;width:100%;height:12px;margin:var(--progress-margin,15px 0 7px);accent-color:var(--accent)}
 .startrow + progress{--progress-margin:17px 0 8px}
+#next { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 }
+#next p { width:100%; font-size:.9rem; color:var(--muted) }
+#next button { font-family:inherit; cursor:pointer }

@@ -147,7 +147,7 @@
         else say("結合したPDFを生成しています…");
       });
       const blob=new Blob([merged.bytes],{type:"application/pdf"});
-      result={url:URL.createObjectURL(blob),pages:merged.pages,size:blob.size};
+      result={blob,url:URL.createObjectURL(blob),pages:merged.pages,size:blob.size};
       progress(snapshot.length+1,snapshot.length+1);say("結合できました。下の保存ボタンを押してください。","success");
     }catch(error){
       const entry=entries.find(e=>e.id===error.entryId);
@@ -158,5 +158,7 @@
   ui.download.addEventListener("click",()=>say("保存を開始しました。ブラウザーの保存先を確認してください。","success"));
   window.addEventListener("pagehide",event=>{if(!event.persisted)revokeOutput();});
   if(!available){ui.name.disabled=true;ui.reload.hidden=false;$("load-error").hidden=false;say("PDF処理ライブラリを読み込めませんでした。ネット接続を確認し、再読み込みしてください。","error");return;}
+  ToolboxTransfer.receive("merge", addFiles);
+  ToolboxTransfer.buttons("merge", () => result && [new File([result.blob],ui.download.download,{type:"application/pdf"})]);
   render();
 })();

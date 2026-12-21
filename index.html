@@ -6,7 +6,7 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>PDF道具箱 | まなびたね</title>
-  <meta name="description" content="PDFをPNG・JPEGに変換、複数のPDFを連結、WordをPDFに変換。先生の教材づくりと資料配布に役立つ3つの道具。">
+  <meta name="description" content="PDFをPNG・JPEGに変換、複数のPDFを連結、WordをPDFに変換。先生の教材づくりと資料配布に役立つ5つの道具。">
   <link rel="icon" href="./assets/seed.svg">
   <link rel="stylesheet" href="./shared.css">
   <link rel="stylesheet" href="./home.css">
@@ -25,7 +25,7 @@
     <div class="intro">
       <div>
         <h1>PDF道具箱</h1>
-        <p>授業のプリントも、会議の資料も。<br>変換や連結に使える道具を集めました。</p>
+        <p>授業のプリントも、会議の資料も。<br>変換やページ編集に使える道具を集めました。</p>
       </div>
       <img src="./assets/toolbox.svg" alt="" width="340" height="220">
     </div>
@@ -42,6 +42,18 @@
         <p>複数のPDFを好きな順番に並べて、1つにまとめます。</p>
         <span class="badge">端末内で処理</span>
       </a>
+      <a href="./pages/" class="tool bundle">
+        <img src="./assets/pages.svg" alt="" width="120" height="96">
+        <h2>PDFのページ編集</h2>
+        <p>ページを分割・抽出・削除。向きや順番も変更できます。</p>
+        <span class="badge">端末内で処理</span>
+      </a>
+      <a href="./photos/" class="tool document">
+        <img src="./assets/photos.svg" alt="" width="120" height="96">
+        <h2>画像をPDFに</h2>
+        <p>写真やプリントの画像を並べて、1つのPDFにします。</p>
+        <span class="badge">端末内で処理</span>
+      </a>
       <a href="./word/" class="tool document">
         <img src="./assets/word.svg" alt="" width="120" height="96">
         <h2>WordをPDFに</h2>
@@ -52,8 +64,12 @@
     <section id="guide" aria-labelledby="guide-title">
       <h2 id="guide-title">使い方とよくある質問</h2>
       <details>
+        <summary>作ったファイルを別の道具で使うには？</summary>
+        <p>保存欄で次の作業を選ぶと、新しいタブに結果を渡します。読み込みが終わるまで元のタブを開いてください。分割したZIPと外部のWord変換は対象外です。</p>
+      </details>
+      <details>
         <summary>ファイルはどこで処理されますか？</summary>
-        <p>画像変換と連結は、お使いの端末で処理します。PDFのアップロードはありません。処理プログラムやフォントの読み込みにはインターネット接続が必要です。</p>
+        <p>Word以外の道具は、お使いの端末で処理します。PDFのアップロードはありません。処理プログラムやフォントの読み込みにはインターネット接続が必要です。</p>
         <p>Wordの変換サイトでは、選んだ文書がサーバーに送信されます。名簿や成績表などは送信せず、端末のWordでPDFにしてください。</p>
       </details>
       <details>

@@ -1,26 +1,6 @@
 import {parsePages,fitPage,cropBounds,safeBase,outputName} from "./core.mjs";
 
-const CDN="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/";
-let enginePromise,zipPromise;
-function engine(){
-  if(!enginePromise)enginePromise=import(CDN+"legacy/build/pdf.min.mjs").then(lib=>{
-    lib.GlobalWorkerOptions.workerSrc=CDN+"legacy/build/pdf.worker.min.mjs";return lib;
-  }).catch(e=>{enginePromise=null;throw e});
-  return enginePromise;
-}
-function zipEngine(){
-  if(window.JSZip)return Promise.resolve(window.JSZip);
-  if(!zipPromise)zipPromise=new Promise((resolve,reject)=>{
-    const script=document.createElement("script");
-    script.crossOrigin="anonymous";
-    script.integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG";
-    script.src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
-    script.onload=()=>window.JSZip?resolve(window.JSZip):reject(Error("ZIP library unavailable"));
-    script.onerror=()=>{script.remove();reject(Error("ZIP library unavailable"))};
-    document.head.append(script);
-  }).catch(e=>{zipPromise=null;throw e});
-  return zipPromise;
-}
+import {CDN, engine, zipEngine} from "../engines.mjs";
 const $=id=>document.getElementById(id);
 const read=name=>document.querySelector('input[name="'+name+'"]:checked').value;
 const S={pdf:null,loading:null,file:null,base:"",pages:[],phase:"idle",cancelled:false,render:null,preview:null,previewUrl:null};
@@ -44,6 +24,7 @@ function updateResults(){
   $("size").textContent="選択した画像の合計 "+bytes(chosen.reduce((a,p)=>a+p.blob.size,0));
   $("all").textContent=chosen.length===S.pages.length?"すべて解除":"すべて選択";
   $("all").disabled=S.phase==="zip";
+  $("next").hidden=!chosen.length||S.phase!=="idle";
   $("download").disabled=!chosen.length||S.phase!=="idle";
   $("download").textContent=S.phase==="zip"?"ZIPを作成中…":chosen.length===1?"画像を保存":"ZIPで保存";
 }
@@ -268,3 +249,6 @@ for(const type of ["dragleave","drop"])drop.addEventListener(type,e=>{e.preventD
 drop.addEventListener("drop",e=>{if(e.dataTransfer.files.length>1){if(S.phase==="idle")status("PDFは1ファイルずつ選択してください。",true);return}void openFile(e.dataTransfer.files[0])});
 window.addEventListener("dragover",e=>e.preventDefault());window.addEventListener("drop",e=>e.preventDefault());
 sync();
+
+ToolboxTransfer.receive("image", files => openFile(files[0]));
+ToolboxTransfer.buttons("image", () => S.pages.filter(p=>p.selected).map(p=>new File([p.blob],p.name,{type:p.blob.type})));
