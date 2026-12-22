@@ -64,3 +64,19 @@ test("A19 rotation bounded before allocation",()=>{
     }
   }
 });
+
+import {lightenPaper} from "../scan/core.mjs";
+test("B10 shadow lightening is optional and preserves black text",()=>{
+  const image=sample(238,"faint");
+  for(let y=0;y<image.height;y++) for(let x=0;x<300;x++) {
+    const p=4*(y*image.width+x);
+    for(let c=0;c<3;c++) image.data[p+c]=x===100?0:170;
+  }
+  const original=image.data.slice();
+  lightenPaper(image,0);
+  assert.deepEqual(image.data,original);
+  lightenPaper(image,100);
+  assert.ok(image.data[4*50]>235);
+  assert.equal(image.data[4*100],0);
+  assert.equal(image.data[4*100+3],255);
+});

@@ -15,6 +15,15 @@ module.exports=async function checkScan(page){
   const corner=pdf.addPage([400,400]);
   corner.drawRectangle({x:120,y:120,width:150,height:150});
   await page.locator("#file").setInputFiles({name:"原稿.pdf",mimeType:"application/pdf",buffer:Buffer.from(await pdf.save())});
+  await page.locator("[value=after]").check();
+  const pixel=()=>page.locator("#sheet").evaluate(c=>Array.from(c.getContext("2d").getImageData(1,1,1,1).data));
+  const raw=await pixel();
+  for(let i=0;i<2;i++) {
+    await page.locator("#shadow").fill("100");
+    assert.ok((await pixel())[0]>raw[0]);
+    await page.locator("#shadow").fill("0");
+    assert.deepEqual(await pixel(),raw);
+  }
   await page.locator("#auto").click();
   const angle=Number(await page.locator("#angle").inputValue());
   assert.ok(Math.abs(angle-3)<=.25);

@@ -38,6 +38,7 @@ function sync(view) {
   radio("tone",s.tone);
   $("angle").value=s.angle;
   $("threshold").value=$("level").value=s.threshold;
+  $("shadow").value=$("shadowLevel").value=s.shadow;
   $("binary").hidden=s.tone!=="bw";
   for(const key of fields) $(key).value=s.box[key];
   const warning=[];
@@ -101,6 +102,8 @@ for(const el of document.querySelectorAll('[name="tone"]')) el.onchange=()=>{
   state().tone=choice("tone");
   sync("after");
 };
+
+$("shadow").oninput=e=>{state().shadow=e.target.valueAsNumber;sync("after");};
 $("threshold").oninput=e=>{state().threshold=e.target.valueAsNumber;sync("after");};
 sheet.onpointerdown=e=>{
   if(!e.isPrimary||e.button!==0||choice("view")!=="frame")return;
@@ -144,7 +147,7 @@ $("copy").onclick=()=>{
           next[i]={...s,proposal:null,manual:true,auto:false};
           review.add(i);
         } else {
-          next[i]={...fresh(),auto:s.auto,tone:s.tone,threshold:s.threshold};
+          next[i]={...fresh(),auto:s.auto,tone:s.tone,threshold:s.threshold,shadow:s.shadow};
           if(s.auto) Object.assign(next[i],suggest(other.canvas,null,other.base.width));
           if(next[i].proposal?.hold)review.add(i);
         }

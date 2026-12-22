@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="文字・赤丸・矢印・蛍光ペンを追加。隠したい部分は黒塗りにできます。">
+<meta name="description" content="手書き・四角・文字・赤丸・矢印・蛍光ペンを追加。隠したい部分は黒塗りにできます。">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/ https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js 'wasm-unsafe-eval'; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' blob: data:; font-src 'self' blob: data: https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/standard_fonts/; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>書き込み・黒塗り | PDF道具箱</title>
 <link rel="icon" href="../assets/seed.svg">
@@ -30,7 +30,7 @@
   <img src="../assets/mark.svg" width="120" height="96" alt="">
   <div>
     <div class="title-row"><h1>書き込み・黒塗り</h1><span class="badge">端末内で処理</span></div>
-    <p>文字・赤丸・矢印・蛍光ペンを追加。隠したい部分は黒塗りにできます。</p>
+    <p>手書き・四角・文字・赤丸・矢印・蛍光ペンを追加。隠したい部分は黒塗りにできます。</p>
   </div>
 </div>
 <noscript>JavaScriptを有効にしてください。</noscript>
@@ -53,8 +53,29 @@
   <label><input data-view type="radio" name="pen" value="arrow">矢印</label>
   <label><input data-view type="radio" name="pen" value="highlight">蛍光ペン</label>
   <label><input data-view type="radio" name="pen" value="text">文字</label>
+  <label><input data-view type="radio" name="pen" value="ink">手書き</label>
+  <label><input data-view type="radio" name="pen" value="rect">四角</label>
+  <label><input data-view type="radio" name="pen" value="select">選択・移動</label>
+  <label><input data-view type="radio" name="pen" value="eraser">消しゴム</label>
   <label><input data-view type="radio" name="pen" value="black">黒塗り</label>
 </fieldset>
+<fieldset id="strokeOptions" hidden data-view>
+  <legend>手書き・四角の設定</legend>
+  <label><input type="radio" name="color" value="#df1832" checked>赤</label>
+  <label><input type="radio" name="color" value="#155bc4">青</label>
+  <label><input type="radio" name="color" value="#161d23">黒</label>
+  <label>太さ <input id="penWidth" type="number" min="1" max="12" value="2"> pt</label>
+  <p>黒ペンも下の文字を隠す用途には使えません。隠す部分には「黒塗り」をお使いください。</p>
+</fieldset>
+<div id="editTool" hidden>
+  <div class="row" id="annotations" aria-label="注釈一覧"></div>
+  <div id="rectSize" hidden class="row">
+    <label>幅 <input id="rectW" min="0.1" type="number" step="any">pt</label>
+    <label>高さ <input id="rectH" min="0.1" type="number" step="any">pt</label>
+    <button id="resizeRect">大きさを変更</button>
+  </div>
+  <button id="removeMark" disabled>選んだ注釈を消す</button>
+</div>
 <div id="writing" hidden class="row">
   <label>書き込む文字 <input id="caption" maxlength="100" autocomplete="off" spellcheck="false"></label>
   <label>大きさ <input id="size" type="number" min="8" max="96" value="18"> pt</label>
@@ -78,11 +99,25 @@
 <div class="row"><button id="prev">前へ</button><strong id="position"></strong><button id="nextPage">次へ</button>
 <label><input type="checkbox" data-view id="zoom">拡大表示</label></div>
 <p class="privacy-note">拡大中は「表示を移動」で原稿を動かし、書き込む道具を選び直してください。</p>
-<div class="viewport" tabindex="0"><canvas id="canvas" aria-label="書き込み用のページ"></canvas></div>
+<div class="viewport" tabindex="0"><canvas tabindex="0" id="canvas" aria-label="書き込み用のページ"></canvas></div>
 <section id="copyControls" hidden>
-  <h3>ほかのページにも適用</h3>
+  <h3>黒枠を調整・ほかのページにも適用</h3>
   <p>このページの黒枠を選び、位置を確かめてから複製できます。</p>
   <div class="row" id="maskList"></div>
+  <div class="row">
+    <button id="adjustMask">選んだ黒枠を調整</button>
+    <button id="removeMask" class="danger">選んだ黒枠を削除</button>
+  </div>
+  <div id="adjustOptions" hidden>
+    <div class="row">
+      <label>左 <input id="adjustLeft" type="number" min="0" max="100" step="any">%</label>
+      <label>上 <input id="adjustTop" type="number" min="0" max="100" step="any">%</label>
+      <label>右 <input id="adjustRight" type="number" min="0" max="100" step="any">%</label>
+      <label>下 <input id="adjustBottom" type="number" min="0" max="100" step="any">%</label>
+      <button id="updateMask">黒枠の位置を変更</button>
+    </div>
+    <p id="maskError" role="status"></p>
+  </div>
   <fieldset id="copyOptions"><legend>対象ページ</legend>
     <label><input type="radio" name="copyMode" value="all" checked>すべて</label>
     <label><input type="radio" name="copyMode" value="odd">奇数</label>

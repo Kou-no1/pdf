@@ -82,10 +82,12 @@
     <div id="binary" hidden><label>白黒の境目 <input id="threshold" type="range" min="60" max="230" value="160"> <output id="level">160</output></label>
     <p class="notice">薄い文字や罫線が消える場合があります。</p></div>
   </fieldset>
+  <label>紙の影を軽減 <input id="shadow" type="range" min="0" max="100" value="0"> <output id="shadowLevel">0</output>%</label>
+  <p class="muted">写真や薄い文字も明るくなります。0%で解除します。</p>
 </div>
 </div>
 <fieldset id="copySettings"><legend>ほかのページにも適用</legend>
-  <p>自動調整の有無と色を全ページに適用し、角度・余白は各ページで再判定します。手動調整はリセットされます。</p>
+  <p>自動調整の有無と色・影軽減を全ページに適用し、角度・余白は各ページで再判定します。手動調整はリセットされます。</p>
   <label><input type="checkbox" id="fixed" data-view>同じ寸法・向きだけに現在の角度と枠をそのまま複製</label>
   <button id="copy">同じ設定を適用</button>
 </fieldset>

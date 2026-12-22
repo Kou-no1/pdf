@@ -5,5 +5,5 @@
 #work .bounds label {margin:0;border:0;padding:2px}
 #work .row button.primary {margin:0}
 #pending {font-weight:bold}
-#threshold {vertical-align:middle;max-width:100%}
+#shadow,#threshold {vertical-align:middle;max-width:100%}
 @media(max-width:850px){.controls{grid-template-columns:minmax(0,1fr);gap:4px}.viewport{max-height:54vh}}

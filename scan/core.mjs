@@ -2,7 +2,7 @@ import {cropBounds} from "../image/core.mjs";
 import {correction} from "../docx/deskew.mjs";
 
 export const full=()=>({left:0,top:0,right:100,bottom:100});
-export const fresh=()=>({angle:0,auto:false,box:full(),manual:false,tone:"color",threshold:160});
+export const fresh=()=>({angle:0,auto:false,box:full(),manual:false,tone:"color",threshold:160,shadow:0});
 const gray=(r,g,b)=>Math.round(.299*r+.587*g+.114*b);
 export function tonePixels(data,{tone,threshold}) {
   if (tone==="color") return;
@@ -118,9 +118,48 @@ export function paint(source,target,options,frame=false) {
       ctx.strokeStyle="white";
       ctx.beginPath();ctx.arc(a,b,Math.max(9,W*.025),0,2*Math.PI);ctx.fill();ctx.stroke();
     }
-  } else if(options.tone!=="color") {
+  } else if(options.tone!=="color" || options.shadow) {
     const pixels=ctx.getImageData(0,0,w,h);
+    lightenPaper(pixels,options.shadow);
     tonePixels(pixels.data,options);
     ctx.putImageData(pixels,0,0);
+  }
+}
+
+// Build a coarse luminance image with a high percentile per block so that
+// text contributes less than surrounding paper. Smooth it and interpolate
+// over the original pixels; never feed a corrected preview back as input.
+export function lightenPaper({width:w,height:h,data},strength=0) {
+  if (!strength) return;
+  const block=Math.max(8,Math.ceil(Math.max(w,h)/32));
+  const cols=Math.ceil(w/block),rows=Math.ceil(h/block);
+  const hist=new Uint32Array(256),light=new Float32Array(cols*rows);
+  const at=(v,n)=>Math.max(0,Math.min(v,n-1));
+  for(let y=0;y<h;y+=block) for(let x=0;x<w;x+=block) {
+    hist.fill(0);
+    const bottom=Math.min(h,y+block),right=Math.min(w,x+block);
+    for(let j=y;j<bottom;j++) for(let i=x;i<right;i++) {
+      const p=4*(j*w+i);
+      hist[gray(data[p],data[p+1],data[p+2])]++;
+    }
+    light[(y/block)*cols+x/block]=percentile(hist,(right-x)*(bottom-y)*.80);
+  }
+  const gain=light.map((_,i)=>{
+    const x=i%cols,y=Math.floor(i/cols);
+    let sum=0;
+    for(let v=-1;v<=1;v++) for(let u=-1;u<=1;u++)
+      sum+=light[at(y+v,rows)*cols+at(x+u,cols)];
+    return 1+strength/100*Math.min(.65,Math.max(0,248/(sum/9)-1));
+  });
+  for(let y=0;y<h;y++) {
+    const v=at((y+.5)/block-.5,rows),j=Math.floor(v),dy=v-j;
+    const first=j*cols,second=at(j+1,rows)*cols;
+    for(let x=0;x<w;x++) {
+      const u=at((x+.5)/block-.5,cols),i=Math.floor(u),dx=u-i,k=at(i+1,cols);
+      const f=(gain[first+i]*(1-dx)+gain[first+k]*dx)*(1-dy)+
+              (gain[second+i]*(1-dx)+gain[second+k]*dx)*dy;
+      const p=4*(y*w+x);
+      for(let c=0;c<3;c++)data[p+c]=Math.min(255,Math.round(data[p+c]*f));
+    }
   }
 }

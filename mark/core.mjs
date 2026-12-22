@@ -10,7 +10,25 @@ export function draw(ctx, marks, pageWidth) {
   for (const m of marks) {
     if (m.kind==="black") continue;
     const x=m.x*w, y=m.y*h, dx=(m.endX-m.x)*w, dy=(m.endY-m.y)*h;
-    if (m.kind==="text") {
+    if (m.kind==="ink" || m.kind==="rect") {
+      ctx.save();
+      ctx.strokeStyle=ctx.fillStyle=m.color;
+      ctx.lineWidth=m.penWidth*unit;
+      if(m.kind==="rect")ctx.strokeRect(x,y,dx,dy);
+      else if(m.points.length===1) {
+        ctx.beginPath();
+        ctx.arc(x,y,ctx.lineWidth/2,0,Math.PI*2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        for(const [i,p] of m.points.entries()) {
+          if(i===0)ctx.moveTo(p.x*w,p.y*h);
+          else ctx.lineTo(p.x*w,p.y*h);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if (m.kind==="text") {
       ctx.font="bold "+m.size*unit+"px sans-serif";
       ctx.textBaseline="top";
       ctx.fillText(m.text,x,y);

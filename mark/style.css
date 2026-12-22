@@ -8,3 +8,7 @@
 #blackTool,#copyControls { margin:12px 0 }
 #maskList label { border:1px solid var(--line); border-radius:10px; padding:10px }
 #maskList label:has(:checked) { background:var(--soft) }
+#penWidth { width:6em }
+#annotations { max-height:13rem; overflow:auto }
+#annotations [aria-pressed=true] { background:var(--soft); border-color:var(--accent) }
+#canvas:focus-visible { outline:3px solid var(--focus); outline-offset:-3px }

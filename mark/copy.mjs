@@ -27,7 +27,9 @@ export function copyControls({run,apply,undo}) {
     reset();
     index=current;
     masks=pages[index].filter(m=>m.kind==="black");
-    $("copyControls").hidden=!masks.length || pages.length===1;
+    $("copyControls").hidden=!masks.length;
+    $("adjustOptions").hidden=true;
+    $("copyOptions").hidden=$("previewCopies").hidden=pages.length===1;
     $("maskList").replaceChildren(...masks.map((m,i)=>{
       const label=document.createElement("label");
       const input=document.createElement("input");
