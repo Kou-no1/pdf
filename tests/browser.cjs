@@ -723,6 +723,12 @@ async function smoke(engine) {
         await app.locator("#choose:enabled").waitFor();
         if (tool==="word") await checkWord(app);
         if (tool==="scan") await require("./scan.cjs")(app);
+        if (tool==="photos") await require("./camera.cjs")(app);
+        if (tool==="mark") await require("./preflight.cjs")(app);
+        if (tool==="individual") {
+          await require("./match.cjs")(app);
+          await app.goto(home+"individual/");
+        }
         if (tool==="individual") await require("./individual.cjs")(app,false);
       }
       await checkDocx(app);

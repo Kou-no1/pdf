@@ -31,3 +31,15 @@ test("B06 removed or moved masks do not keep their decisions",()=>{
   assert.equal(decision({mask},[{...mask,x:.1}]),"未判断");
   assert.equal(decision({excluded:true},[]),"対象外");
 });
+test("P24 merge partial OCR/text overlaps conservatively and keep disjoint entries",()=>{
+  const common={page:1,text:"fixture"};
+  const [merged,separate]=combine([
+    {...common,reason:"名簿",box:{x:.1,y:.1,w:.3,h:.1}},
+    {...common,reason:"電話番号",box:{x:.3,y:.12,w:.2,h:.08}},
+    {...common,reason:"メール",box:{x:.6,y:.12,w:.2,h:.08}}
+  ]);
+  assert.deepEqual(merged.box,{x:.1,y:.1,w:.4,h:.1});
+  assert.match(merged.reason,/名簿/);
+  assert.match(merged.reason,/電話番号/);
+  assert.equal(separate.reason,"メール");
+});
