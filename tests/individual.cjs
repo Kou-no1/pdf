@@ -51,6 +51,7 @@ async function fixture(pageIds, noisy) {
       ctx.font="bold "+Math.round(w*.04)+"px sans-serif";
       ctx.fillText("TEST "+id(Math.ceil(no/2))+" / "+(no%2?"A":"B"),w*.05,h*.18);
       const jpg=await pdf.embedJpg(canvas.toDataURL("image/jpeg",.90));
+      if (noisy) assert.ok(jpg.embedder.imageData.length>200000,"substantial scan at page "+no);
       const sheet=pdf.addPage(noisy?[595.28,841.89]:[119,168]);
       sheet.drawImage(jpg,{x:0,y:0,...sheet.getSize()});
       sheet.drawText("HIDDEN_SAMPLE_"+no,{x:5,y:5,size:7,opacity:0});
@@ -208,8 +209,17 @@ async function scenario(page, numbers, absent, noisy) {
   await page.evaluate(()=>{
     const original=HTMLCanvasElement.prototype.toBlob;
     window.testQuality=[];
+    window.sourceMarks=[];
     HTMLCanvasElement.prototype.toBlob=function(callback,mime,quality) {
-      if(mime==="image/jpeg") window.testQuality.push(quality);
+      if(mime==="image/jpeg") {
+        window.testQuality.push(quality);
+        let mark=0;
+        for (let bit=0;bit<8;bit++) {
+          const x=Math.round(this.width*(.07+bit*.05)),y=Math.round(this.height*.07);
+          mark=mark*2+Number(this.getContext("2d").getImageData(x,y,1,1).data[0]<128);
+        }
+        window.sourceMarks.push(mark);
+      }
       return original.apply(this,arguments);
     };
   });
@@ -217,6 +227,7 @@ async function scenario(page, numbers, absent, noisy) {
   await page.locator("#make").click();
   for (const n of included) {
     await page.locator("#controls:not([inert]) #confirm:enabled").waitFor({timeout:180000});
+    if(n===included[0]) assert.deepEqual(await page.evaluate(()=>window.sourceMarks),ids(included),"source rendering before JPEG");
     assert.match(await page.locator("#reviewName").innerText(),new RegExp(n));
     const marks=await page.locator("#proof canvas:visible").evaluateAll(canvases=>canvases.map(canvas=>{
       let no=0;

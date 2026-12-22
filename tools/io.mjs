@@ -42,7 +42,8 @@ export async function openPdf(file,{bytes=50*1024**2,pages=50}={},signal) {
   signal?.throwIfAborted();
   const task=lib.getDocument({data,cMapUrl:CDN+"cmaps/",cMapPacked:true,
     standardFontDataUrl:CDN+"standard_fonts/",wasmUrl:CDN+"wasm/",iccUrl:CDN+"iccs/",
-    isEvalSupported:false,disableWorkerRendering:true});
+    isEvalSupported:false,disableWorkerRendering:true,
+    isOffscreenCanvasSupported:false,isImageDecoderSupported:false});
   const stop=()=>task.destroy().catch(()=>{});
   signal?.addEventListener("abort",stop,{once:true});
   try {
