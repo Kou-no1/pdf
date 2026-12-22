@@ -1,13 +1,49 @@
-import {$,choice,check,say,render,encode,setup} from "../tools/io.mjs";
-import {draw} from "./core.mjs";
+import {$,choice,say,render,setup} from "../tools/io.mjs";
+import {flatten} from "../tools/flatten.mjs";
+import {review} from "./review.mjs";
+import {copyControls} from "./copy.mjs";
+import {draw,blackBox,discardCopies} from "./core.mjs";
 
 const canvas=$("canvas"), ctx=canvas.getContext("2d",{alpha:false});
 const base=document.createElement("canvas");
-let index, width, marks, redo, drag;
+let index, width, height, marks, redo, drag;
+let batches=[], serial=0;
+const maskCount=()=>marks.flat().filter(m=>m.kind==="black").length;
+function update() {
+  copies.update(marks,index,batches);
+  refresh();
+}
+function change(fn) {
+  const count=maskCount();
+  clear();
+  fn();
+  if(maskCount()) $("noMask").hidden=true;
+  else if(count) $("noMask").hidden=false;
+  update();
+}
+function append(mark) {
+  change(()=>{
+    marks[index].push({...mark,uid:++serial});
+    redo[index]=[];
+  });
+}
+function margin() {
+  return $("margin").valueAsNumber;
+}
+function marginOk() {
+  if($("margin").checkValidity() && Number.isFinite(margin()))return true;
+  say("余裕は0〜5 mmで指定してください。");
+  $("margin").focus();
+  return false;
+}
+
 function refresh() {
   ctx.drawImage(base,0,0);
   const current=marks[index].slice();
-  if (drag) current.push(drag);
+  if (drag) {
+    if(drag.kind!=="black")current.push(drag);
+    else if(drag.x!==drag.endX && drag.y!==drag.endY)current.push(blackBox(drag,{width,height},drag.margin));
+  }
   draw(ctx,current,width);
   $("position").textContent=(index+1)+" / "+marks.length;
   $("prev").disabled=!index;
@@ -19,32 +55,64 @@ function refresh() {
   $("make").disabled=!all.length || !!drag;
 }
 
-async function show(pdf,n) {
+async function show(pdf,n,signal) {
   const page=await pdf.getPage(n+1);
-  const preview=await render(page,180);
-  page.cleanup();
+  let preview;
+  try {preview=await render(page,180,undefined,6000000,signal);}
+  finally {page.cleanup();}
   index=n;
   drag=null;
   width=preview.base.width;
+  height=preview.base.height;
   canvas.width=base.width=preview.canvas.width;
   canvas.height=base.height=preview.canvas.height;
   base.getContext("2d").drawImage(preview.canvas,0,0);
   preview.canvas.width=preview.canvas.height=0;
-  refresh();
+  update();
   canvas.parentElement.scrollTo(0,0);
 }
 
 const {run,clear}=setup("mark",async pdf=>{
+  batches=[];
+  $("caption").value=$("copyRange").value="";
+  $("noMask").hidden=true;
   marks=Array.from({length:pdf.numPages},()=>[]);
   redo=marks.map(()=>[]);
   await show(pdf,0);
+},{onClear:()=>{proof.dispose();copies.reset();}});
+const proof=review(run,n=>run(async ({pdf,signal})=>{
+  await show(pdf,n,signal);
+  $("settings").focus();
+  say("修正後にもう一度PDFを作成してください。");
+}));
+const copies=copyControls({
+  run,
+  apply(mask,targets) {
+    change(()=>{
+      const batch=++serial;
+      batches.push({batch,origin:index+1,count:targets.length});
+      for(const no of targets) {
+        marks[no-1].push({...mask,uid:++serial,batch});
+        redo[no-1]=[];
+      }
+    });
+    say(targets.length+"ページに複製しました。");
+  },
+  undo(batch) {
+    change(()=>{
+      marks=discardCopies(marks,batch);
+      redo=discardCopies(redo,batch);
+      batches=batches.filter(entry=>entry.batch!==batch);
+    });
+  }
 });
-$("prev").onclick=()=>run(({pdf})=>show(pdf,index-1),false);
-$("nextPage").onclick=()=>run(({pdf})=>show(pdf,index+1),false);
+$("prev").onclick=()=>run(({pdf,signal})=>show(pdf,index-1,signal),false,false);
+$("nextPage").onclick=()=>run(({pdf,signal})=>show(pdf,index+1,signal),false,false);
 $("zoom").onchange=()=>canvas.classList.toggle("zoom",$("zoom").checked);
 function hint() {
   const kind=choice("pen");
   $("writing").hidden=kind!=="text";
+  $("blackTool").hidden=kind!=="black";
   canvas.classList.toggle("pan",kind==="pan");
   if (kind==="pan") {
     $("hint").textContent="指やマウスで原稿を移動できます。書き込みは追加されません。";
@@ -79,10 +147,11 @@ canvas.onpointerdown=e=>{
     $("caption").focus();
     return;
   }
+  if(kind==="black" && !marginOk())return;
   clear();
   const {x,y}=point(e);
   canvas.setPointerCapture(e.pointerId);
-  drag={id:e.pointerId,kind,text:kind==="text"?text:"",size,x,y,endX:x,endY:y};
+  drag={id:e.pointerId,kind,margin:margin(),text:kind==="text"?text:"",size,x,y,endX:x,endY:y};
   refresh();
 };
 canvas.onpointermove=e=>{
@@ -101,8 +170,9 @@ canvas.onpointerup=e=>{
   canvas.onpointermove(e);
   const dx=Math.abs(drag.endX-drag.x)*canvas.width, dy=Math.abs(drag.endY-drag.y)*canvas.height;
   if (drag.kind==="text" || (drag.kind==="arrow" ? Math.hypot(dx,dy)>2 : dx>=1 && dy>=1)) {
-    marks[index].push(drag);
-    redo[index]=[];
+    const mark=drag;
+    drag=null;
+    append(mark.kind==="black" ? blackBox(mark,{width,height},mark.margin) : mark);
   } else say("範囲が小さすぎます。ドラッグし直してください。");
   drag=null;
   refresh();
@@ -111,32 +181,37 @@ canvas.onlostpointercapture=canvas.onpointercancel=e=>{
   if (pan?.id===e.pointerId) pan=null;
   if (drag?.id===e.pointerId) { drag=null; refresh(); }
 };
-$("undo").onclick=()=>{ clear(); redo[index].push(marks[index].pop()); refresh(); };
-$("redo").onclick=()=>{ clear(); marks[index].push(redo[index].pop()); refresh(); };
+$("addMask").onclick=()=>{
+  if(!marginOk())return;
+  const fields=["leftEdge","topEdge","rightEdge","bottomEdge"].map($);
+  const [x,y,endX,endY]=fields.map(el=>el.valueAsNumber/100);
+  if(fields.some(el=>!el.checkValidity()||!Number.isFinite(el.valueAsNumber))||x>=endX||y>=endY){
+    say("0〜100%の範囲で、左より右、上より下の値を大きくしてください。");
+    $("leftEdge").focus();
+    return;
+  }
+  append(blackBox({x,y,endX,endY},{width,height},margin()));
+  canvas.scrollIntoView({block:"nearest"});
+};
+$("undo").onclick=()=>change(()=>redo[index].push(marks[index].pop()));
+$("redo").onclick=()=>change(()=>marks[index].push(redo[index].pop()));
 
 $("make").onclick=()=>run(async ({pdf,finish,signal})=>{
-  // Never copy pages, metadata, links, annotations, text, or streams from the source.
-  const out=await window.PDFLib.PDFDocument.create();
-  let bytes=0;
-  for (let i=0;i<marks.length;i++) {
-    signal.throwIfAborted();
-    say("画像に変換中 "+(i+1)+" / "+marks.length);
-    const page=await pdf.getPage(i+1);
-    const {canvas,ctx,base}=await render(page,180);
-    draw(ctx,marks[i],base.width);
-    const pixels=await encode(canvas,"image/png");
-    page.cleanup();
-    canvas.width=canvas.height=0;
-    bytes+=pixels.length;
-    check(bytes<=100*1024**2,"画像の合計が100 MiBを超えました。ページを分割してください。");
-    const image=await out.embedPng(pixels);
-    const sheet=out.addPage([base.width,base.height]);
-    sheet.drawImage(image,{x:0,y:0,width:base.width,height:base.height});
-    await image.embed();
-  }
-  const data=await out.save();
+  const bytes=await flatten({
+    purpose:"mark",format:"png",dpi:180,pdf,signal,pageNos:marks.map((_,i)=>i+1),
+    paint:({ctx,base,pageNo})=>draw(ctx,marks[pageNo-1],base.width),
+    onProgress:(i,total)=>say("画像に変換中 "+i+" / "+total)
+  });
   signal.throwIfAborted();
-  const hidden=marks.flat().filter(m=>m.kind==="black").length;
-  finish(data,hidden?"黒塗り済み.pdf":"書き込み.pdf",
-    "黒塗り "+hidden+"か所。保存したPDFを拡大して、隠し忘れがないか確認してください。",true);
+  const count=maskCount();
+  if (count)await proof.begin(bytes,count,marks.length,signal);
+  else finish(bytes,"書き込み.pdf","黒塗りはありません。共有前に内容を確認してください。",true);
+});
+
+window.addEventListener("pagehide",()=>{
+  base.width=base.height=canvas.width=canvas.height=0;
+  $("caption").value=$("copyRange").value="";
+  marks=redo=drag=null;
+  batches=[];
+  copies.update([[]],0,[]);
 });

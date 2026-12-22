@@ -465,6 +465,8 @@ async function checkMark(page) {
   await page.locator("#nextPage").click();
   await page.locator("#prev:enabled").click();
   await page.locator("#make").click();
+  await page.locator("#confirmProof:enabled").click();
+  await page.locator("#confirmProof:enabled").click();
   const bytes=await download(page,page.locator("#download"),"黒塗り済み.pdf");
   const out=await PDFDocument.load(bytes);
   assert.equal(out.getPageCount(),2);
@@ -673,6 +675,7 @@ async function smoke(engine) {
       await layout(page, tool);
       assert.deepEqual(errors, []);
       await verify(page);
+      if (tool==="mark") { await page.goto(home+"mark/"); await require("./proof.cjs")(page); }
       if (tool==="print") { await page.goto(home+"print/"); await require("./target.cjs")(page); }
       if (tool === "docx") { await checkOCR(page); await verticalScan(page); }
       if (tool === "image") await checkPassword(page);

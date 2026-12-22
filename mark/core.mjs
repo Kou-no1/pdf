@@ -38,6 +38,7 @@ export function draw(ctx, marks, pageWidth) {
     }
   }
   // Overwrite whole pixels last. No transparency or original content underneath.
+  ctx.resetTransform();
   ctx.fillStyle="#000";
   ctx.globalAlpha=1;
   ctx.globalCompositeOperation="source-over";
@@ -46,4 +47,27 @@ export function draw(ctx, marks, pageWidth) {
     ctx.fillRect(left,top,Math.ceil(Math.max(m.x,m.endX)*w)-left,Math.ceil(Math.max(m.y,m.endY)*h)-top);
   }
   ctx.restore();
+}
+
+// Expand in physical units first; retain fractional edges until rasterisation.
+export function blackBox(box, size, margin=0) {
+  const {x,y,endX,endY}=box, {width,height}=size;
+  if (![x,y,endX,endY,width,height,margin].every(Number.isFinite) ||
+      width<=0 || height<=0 || margin<0 || margin>5 || x===endX || y===endY)
+    throw new RangeError("黒塗りの範囲を確認してください。");
+  const dx=margin*72/25.4/width, dy=margin*72/25.4/height;
+  const result={...box,kind:"black",
+    x:Math.max(0,Math.min(x,endX)-dx),y:Math.max(0,Math.min(y,endY)-dy),
+    endX:Math.min(1,Math.max(x,endX)+dx),endY:Math.min(1,Math.max(y,endY)+dy)};
+  if (result.x>=result.endX || result.y>=result.endY) throw new RangeError();
+  return result;
+}
+
+export function sameSheet(a,b) {
+  return a.rotation===b.rotation && Math.abs(a.width-b.width)<=.5 &&
+    Math.abs(a.height-b.height)<=.5;
+}
+
+export function discardCopies(pages,batch) {
+  return pages.map(page=>page.filter(mark=>mark.batch!==batch));
 }

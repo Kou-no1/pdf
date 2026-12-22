@@ -1,0 +1,10 @@
+#margin { width:6em }
+#copyRange { width:10em }
+#copyImages { display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(min(100%,175px),1fr)); margin:15px 0 }
+#copyImages figure { margin:0; padding:8px; border:1px solid var(--line); border-radius:10px; text-align:center }
+#copyImages canvas { width:auto; max-height:240px; max-width:100% }
+#proofZoom:checked { accent-color:var(--accent) }
+#proofCanvas.zoom { width:180%; max-width:none }
+#blackTool,#copyControls { margin:12px 0 }
+#maskList label { border:1px solid var(--line); border-radius:10px; padding:10px }
+#maskList label:has(:checked) { background:var(--soft) }
