@@ -9,6 +9,9 @@ const JSZip = require("jszip");
 const versions = require("../package.json").devDependencies;
 
 const root = path.resolve(__dirname, "..");
+const release={};
+require("node:vm").runInNewContext(require("node:fs").readFileSync(path.join(root,"offline-assets.js"),"utf8"),{self:release});
+const runtime=new Set([...release.release.files.map(([url])=>url),"sw.js","offline-assets.js"]);
 const results = path.join(root, "test-results");
 const types = {
   ".png":"image/png", ".webmanifest":"application/manifest+json",
@@ -605,7 +608,10 @@ async function smoke(engine) {
         const request = route.request();
         const url = request.url();
         if (request.method() === "GET") {
-          if (url.startsWith(home)) return route.continue();
+          if (url.startsWith(home)) {
+            const name=url.slice(home.length).split("#")[0];
+            if (runtime.has(name.endsWith("/") || !name ? name+"index.html" : name)) return route.continue();
+          }
           if (live && url.startsWith("https://cdn.jsdelivr.net/npm/pdfjs-dist@" + versions["pdfjs-dist"] + "/")) {
             if (url.includes("/cmaps/")) console.log("CDN CMap requested");
             return route.continue();
@@ -624,6 +630,7 @@ async function smoke(engine) {
         errors.push(request.method() + " " + url);
         return route.abort();
       });
+      await context.routeWebSocket(/.*/, socket=>{ errors.push("WebSocket"); socket.close(); });
       await context.exposeFunction("recordViolation", directive => errors.push("CSP " + directive));
       await context.addInitScript(() => {
         document.addEventListener("securitypolicyviolation", event => window.recordViolation(location.pathname + " " + event.effectiveDirective + " " + event.blockedURI.split("?")[0]));
@@ -686,7 +693,7 @@ async function smoke(engine) {
       console.log(tool + " passed");
     }
     if (engine===chromium) {
-      const app=await setup({serviceWorkers:"allow"});
+      let app=await setup({serviceWorkers:"allow"});
       await app.goto(home);
       await app.locator("#prepare").click();
       await app.getByText(/オフライン用の保存が完了しました/).waitFor({timeout:60000});
@@ -699,16 +706,25 @@ async function smoke(engine) {
       const saved=()=>app.evaluate(async ()=>(await (await caches.open((await caches.keys())[0])).keys()).map(r=>r.url).sort());
       const before=await saved();
       assert.ok(before.length>50 && before.every(url=>!url.includes("?")));
+      await app.close();
+      app=await ctx.newPage();
+      app.on("pageerror",()=>errors.push("offline error"));
+      await app.goto(home);
       await app.reload();
       for (const tool of ["image","merge","word","pages","photos","print","mark","scan","individual","excel","docx"]) {
         await app.goto(home+tool+"/");
         await app.locator("h1").waitFor();
         await app.locator("#choose:enabled").waitFor();
         if (tool==="word") await checkWord(app);
+        if (tool==="scan") await require("./scan.cjs")(app);
+        if (tool==="individual") await require("./individual.cjs")(app,false);
       }
       await checkDocx(app);
       await checkOCR(app);
       assert.deepEqual(await saved(),before);
+      assert.equal(await app.evaluate(()=>localStorage.length+sessionStorage.length),0);
+      assert.deepEqual(await app.evaluate(async()=>indexedDB.databases()),[]);
+      assert.deepEqual(before,release.release.files.map(([name])=>new URL(name,home).href).sort());
       assert.deepEqual(errors,[]);
       console.log("Offline Japanese PDF, OCR, DOCX and static-only cache passed");
       await ctx.close();

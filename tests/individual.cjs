@@ -205,12 +205,29 @@ async function scenario(page, numbers, absent, noisy) {
   await page.locator("#assign").click();
   await page.locator("#make:enabled").waitFor();
   assert.equal(await page.locator("#mapping tr").count(),included.length);
+  await page.evaluate(()=>{
+    const original=HTMLCanvasElement.prototype.toBlob;
+    window.testQuality=[];
+    HTMLCanvasElement.prototype.toBlob=function(callback,mime,quality) {
+      if(mime==="image/jpeg") window.testQuality.push(quality);
+      return original.apply(this,arguments);
+    };
+  });
   const assigned=performance.now();
   await page.locator("#make").click();
   for (const n of included) {
     await page.locator("#controls:not([inert]) #confirm:enabled").waitFor({timeout:180000});
     assert.match(await page.locator("#reviewName").innerText(),new RegExp(n));
-    assert.equal(await page.locator("#proof canvas:visible").count(),2);
+    const marks=await page.locator("#proof canvas:visible").evaluateAll(canvases=>canvases.map(canvas=>{
+      let no=0;
+      for(let bit=0;bit<8;bit++) {
+        const x=Math.round(canvas.width*(.07+bit*.05)),y=Math.round(canvas.height*.07);
+        const value=canvas.getContext("2d").getImageData(x,y,1,1).data[0];
+        no=no*2+Number(value<128);
+      }
+      return no;
+    }));
+    assert.deepEqual(marks,ids([n]),"both rendered proof pages must match the active recipient");
     assert.ok(await page.locator("#final").isHidden());
     if (n===included[0]) {
       await page.locator("#zoom").check();
@@ -224,6 +241,7 @@ async function scenario(page, numbers, absent, noisy) {
   const download=page.locator("#download");
   await download.waitFor({timeout:60000});
   const finished=performance.now();
+  assert.deepEqual(await page.evaluate(()=>window.testQuality),Array(included.length*2).fill(.90));
   assert.equal(await page.locator("[data-target]").count(),0);
   const [file]=await Promise.all([page.waitForEvent("download"),download.click()]);
   assert.equal(file.suggestedFilename(),"個別資料.zip");

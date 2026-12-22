@@ -13,7 +13,7 @@ window.ToolboxTransfer = (() => {
     if (document.body) document.body.hidden=true;
   });
   window.addEventListener("pageshow",e=>{if(e.persisted) location.reload();});
-  const labels = {print:"圧縮・印刷", mark:"書き込み・黒塗り", excel:"Excelに変換", docx:"Wordに変換", pages:"ページを編集", merge:"別のPDFと連結", image:"画像に変換", photos:"選択画像をPDFに"};
+  const labels = {scan:"スキャン補正", individual:"個人別に分ける", print:"圧縮・印刷", mark:"書き込み・黒塗り", excel:"Excelに変換", docx:"Wordに変換", pages:"ページを編集", merge:"別のPDFと連結", image:"画像に変換", photos:"選択画像をPDFに"};
   function receive(tool, load) {
     const token = location.hash.slice(1);
     if (!/^transfer-[a-f0-9-]{36}$/.test(token) || !window.BroadcastChannel) return;
@@ -36,11 +36,11 @@ window.ToolboxTransfer = (() => {
   }
   function buttons(source, getFiles) {
     const box = document.getElementById("next");
-    if (!window.BroadcastChannel || !crypto.randomUUID) return;
+    if (source==="individual" || !window.BroadcastChannel || !crypto.randomUUID) return;
     const hint = document.createElement("p");
     hint.textContent="続けて使う（新しいタブ）";
     box.append(hint);
-    for (const target of source==="image" ? ["photos"] : ["pages","merge","image","docx","print","mark","excel"]) {
+    for (const target of source==="image" ? ["photos"] : ["pages","merge","image","docx","print","mark","excel","scan","individual"]) {
       if (source===target) continue;
       const button = document.createElement("button");
       button.type="button";
