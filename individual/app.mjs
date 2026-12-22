@@ -5,8 +5,16 @@ import {parseRoster,RosterError} from "./roster.mjs";
 import {assign,exclusions,swap,ensure,PlanError} from "./plan.mjs";
 import {generate,ready,archive} from "./export.mjs";
 
+import {installMatcher} from "./match-ui.mjs";
+
 const jobs=createJob();
 let pdf,rows=[],plan,outputs=[],revision=0,reviewIndex,skipIndex,busy=false;
+
+const matcher=installMatcher({run,invalidate:clearOutput,getPlan:()=>plan,getPdf:()=>pdf,enableMake});
+function enableMake() {
+  const viewed=plan && (!plan.excluded.length || skipIndex===plan.excluded.length-1);
+  $("make").disabled=!viewed || !matcher.done();
+}
 
 function focus(id) {
   $(id).focus({preventScroll:true});
@@ -17,6 +25,8 @@ function release(box) {
   $(box).replaceChildren();
 }
 function clearOutput() {
+  matcher.clearDecision();
+  matcher.forget();
   revision++;
   outputs=[];
   if ($("download").hasAttribute("href")) URL.revokeObjectURL($("download").href);
@@ -28,6 +38,8 @@ function clearOutput() {
   release("proof");
 }
 function clearPlan() {
+  matcher.reset();
+  skipIndex=-1;
   clearOutput();
   plan=null;
   $("mapping").replaceChildren();
@@ -64,7 +76,7 @@ async function run(fn) {
   if (busy) return;
   const job=jobs.begin();
   $("status").classList.remove("error");
-  if (["make","zip"].includes(document.activeElement?.id)) $("status").scrollIntoView({block:"start"});
+  if (["make","zip","matchRun"].includes(document.activeElement?.id)) $("status").scrollIntoView({block:"start"});
   busy=$("controls").inert=$("reset").disabled=true;
   $("cancel").hidden=false;
   let next;
@@ -194,8 +206,8 @@ async function showExcluded(index,job) {
   jobs.assertCurrent(job);
   skipIndex=index;
   $("skipLabel").textContent="原稿 "+page+"ページ目を除外（"+(index+1)+" / "+pages.length+"）";
-  $("make").disabled=index+1<pages.length;
-  $("more").textContent=$("make").disabled?"次の除外ページを確認":"最初の除外ページを表示";
+  enableMake();
+  $("more").textContent=index+1<pages.length?"次の除外ページを確認":"最初の除外ページを表示";
   $("more").hidden=pages.length===1;
 }
 function allocate(kind,a,b) {
@@ -211,7 +223,7 @@ function allocate(kind,a,b) {
     $("allocation").hidden=false;
     $("omitted").hidden=!plan.excluded.length;
     if (plan.excluded.length) await showExcluded(0,job);
-    else $("make").disabled=false;
+    else enableMake();
     jobs.assertCurrent(job);
     say("割り当てを確認してPDFを作成してください。");
     return "overview";
@@ -227,6 +239,7 @@ function progress() {
   $("progress").textContent=outputs.length+"人中"+confirmed+"人確認 ／ 未確認"+(outputs.length-confirmed)+"人";
 }
 async function showProof(index,job) {
+  matcher.clearDecision();
   release("proof");
   $("confirm").disabled=true;
   const file=outputs[index], person=plan.people[index];
@@ -251,12 +264,14 @@ async function showProof(index,job) {
   } finally { await result.destroy(); }
   jobs.assertCurrent(job);
   reviewIndex=index;
-  $("confirm").disabled=false;
+  matcher.review(index);
+  $("confirm").disabled=!matcher.canConfirm(index);
   say("番号と内容を全ページ確認してください。");
   return "reviewName";
 }
 $("make").onclick=()=>run(async job=>{
   clearOutput();
+  ensure(matcher.done(),"未処理の照合があります。");
   const files=await generate(pdf,plan,rows,revision,job.signal,(i,total,n,count)=>
     say("作成中 "+i+" / "+total+"人、"+n+" / "+count+"ページ"));
   jobs.assertCurrent(job);
@@ -266,11 +281,14 @@ $("make").onclick=()=>run(async job=>{
 $("zoom").oninput=()=>{ $("proof").classList.toggle("zoom",$("zoom").checked); };
 $("confirm").onclick=()=>run(async job=>{
   $("confirm").disabled=true;
+  ensure(matcher.canConfirm(reviewIndex),"原稿の番号・氏名と割り当てを見直してください。");
+  matcher.accept(reviewIndex);
   outputs[reviewIndex].checked=true;
   progress();
   const index=outputs.findIndex(f=>!f.checked);
   if (index!==-1) return showProof(index,job);
   ready(plan,rows,outputs,revision);
+  matcher.clearDecision();
   release("proof");
   $("review").hidden=true;
   $("finalExcluded").textContent=excludedSummary();
@@ -280,6 +298,7 @@ $("confirm").onclick=()=>run(async job=>{
   return "last";
 });
 $("zip").onclick=()=>run(async job=>{
+  ensure(matcher.approved(),"照合結果を確認してください。");
   say("ZIPを作成しています…");
   const result=await archive(plan,rows,outputs,revision,job.signal);
   jobs.assertCurrent(job);

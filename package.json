@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "offline": "node tests/release.cjs",
-    "test": "node tests/release.cjs --check && node --test tests/pen.test.mjs tests/camera.test.mjs tests/lifecycle.test.mjs tests/individual.test.mjs tests/scan.test.mjs tests/proof.test.mjs tests/target.test.mjs tests/job.test.mjs tests/tools.test.mjs docx/core.test.mjs editor/core.test.mjs image/core.test.mjs merge/tests/core.test.cjs merge/tests/real-pdf.test.cjs",
+    "test": "node tests/release.cjs --check && node --test tests/match.test.mjs tests/preflight.test.mjs tests/positions.test.mjs tests/ocr.test.mjs tests/pen.test.mjs tests/camera.test.mjs tests/lifecycle.test.mjs tests/individual.test.mjs tests/scan.test.mjs tests/proof.test.mjs tests/target.test.mjs tests/job.test.mjs tests/tools.test.mjs docx/core.test.mjs editor/core.test.mjs image/core.test.mjs merge/tests/core.test.cjs merge/tests/real-pdf.test.cjs",
     "test:browser": "node tests/browser.cjs"
   },
   "devDependencies": {

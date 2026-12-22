@@ -22,30 +22,42 @@ export async function startOCR(signal,vertical=false) {
   }));
   signal.throwIfAborted();
   const worker = new Worker(new URL("./ocr-worker.js", import.meta.url));
-  signal.addEventListener("abort", () => worker.terminate(), {once:true});
+  let disposed=false, pending=false;
+  function dispose() {
+    if (disposed) return;
+    disposed=true;
+    signal.removeEventListener("abort",dispose);
+    worker.terminate();
+  }
+  signal.addEventListener("abort", dispose, {once:true});
   function request(data, transfer = []) {
     signal.throwIfAborted();
+    if (disposed || pending) throw Error("OCR is not ready");
+    pending=true;
     return new Promise((resolve,reject) => {
       const fail = () => finish({failed:true});
       const timer = setTimeout(fail, 90000);
       function finish(reply) {
+        if (!pending) return;
+        pending=false;
         clearTimeout(timer);
         signal.removeEventListener("abort",fail);
         worker.onerror = worker.onmessage = worker.onmessageerror = null;
-        if (reply.failed) reject(Error());
+        if (reply.failed) { dispose(); reject(Error()); }
         else resolve(reply);
       }
       signal.addEventListener("abort", fail, {once:true});
       worker.onerror = worker.onmessageerror = fail;
       worker.onmessage = event => finish(event.data);
-      worker.postMessage(data,transfer);
+      try { worker.postMessage(data,transfer); } catch { fail(); }
     });
   }
   await request({script,language,vertical},[script,language]);
-  return async (jpeg,mode="page") => {
+  const recognize=async (jpeg,mode="page") => {
     const reply=await request({jpeg,mode});
-    return mode==="words" ? reply.tsv : normalizeJapanese(reply.text);
+    return mode==="words" || mode==="layout" ? reply.tsv : normalizeJapanese(reply.text);
   };
+  return Object.assign(recognize,{dispose});
 }
 
 // Tesseract can insert a space between each Japanese glyph. Retain Latin

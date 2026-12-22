@@ -91,6 +91,30 @@
       <div id="skipPage"></div>
       <button id="more">次の除外ページを確認</button>
     </div>
+    <h3>番号・氏名の照合（任意）</h3>
+    <p>各人の先頭ページの指定欄だけを画像認識します。照合しない場合も、全員のページを目視で確認します。</p>
+    <button id="matchStart">照合する欄を指定</button>
+    <div id="matchEditor" hidden>
+      <h4 tabindex="-1" id="fieldHeading">1人目の番号を囲む</h4>
+      <p>枠は用紙の4分の1以下に絞ってください。同じ向きと寸法の原稿に適用します。欄外や読み違いに注意してください。</p>
+      <label class="option"><input type="checkbox" id="matchName" autocomplete="off">氏名欄も使う（全員の氏名が必要です）</label>
+      <fieldset><legend>指定する欄</legend>
+        <label><input type="radio" name="field" id="fieldId" value="id" autocomplete="off" checked>番号</label>
+        <label><input type="radio" name="field" id="fieldName" value="name" autocomplete="off" disabled>氏名</label>
+      </fieldset>
+      <div class="row">
+        <label>左（%）<input id="field-x" type="number" min="0" max="99.9" step=".1" autocomplete="off"></label>
+        <label>上（%）<input id="field-y" type="number" min="0" max="99.9" step=".1" autocomplete="off"></label>
+        <label>幅（%）<input id="field-w" type="number" min=".1" max="100" step=".1" autocomplete="off"></label>
+        <label>高さ（%）<input id="field-h" type="number" min=".1" max="100" step=".1" autocomplete="off"></label>
+      </div>
+      <div class="viewport"><canvas id="matchSheet" aria-label="番号や氏名をドラッグまたは数値で指定"></canvas></div>
+      <p class="notice">照合や欄の変更で、全員の確認がやり直しになります。割り当ては自動で変更しません。</p>
+      <p id="matchInfo" role="status" tabindex="-1"></p>
+      <div class="row"><button id="matchRun" disabled>照合を実行</button><button id="manualRest" hidden>未処理分を目視で確認する</button></div>
+      <div id="matchList"></div>
+      <p>不一致・要確認・未検査・失敗の欄は、作成後に原稿を見て入力が必要です。異なる人の原稿なら割り当てを直してください。</p>
+    </div>
     <p class="notice">全ページを画像化します。文字検索はできません。ページ内にほかの人の資料が写っていないか、次の画面で確認してください。</p>
     <button id="make" class="primary" disabled>個人別PDFを作成</button>
   </div>
@@ -101,6 +125,15 @@
   <h3 id="reviewName" tabindex="-1"></h3>
   <label class="option"><input id="zoom" type="checkbox">拡大して見る</label>
   <div id="proof"></div>
+  <p id="verdict" class="note"></p>
+  <div id="decision" hidden>
+    <p class="notice">先頭ページを目視し、原稿に印刷された番号を入力してください。名簿と異なる場合は手順03で割り当てを直し、全員を確認し直してください。</p>
+    <div id="snips"></div>
+    <div class="row">
+      <label>原稿にある番号 <input id="idCorrect" type="text" inputmode="numeric" maxlength="8" autocomplete="off" spellcheck="false"></label>
+      <label id="nameRow">原稿にある氏名 <input id="nameCorrect" type="text" autocomplete="off" spellcheck="false"></label>
+    </div>
+  </div>
   <button class="primary" id="confirm" disabled>この番号で確認</button>
 </section>
 <section id="final" class="panel" hidden>

@@ -68,11 +68,17 @@
   <button id="convert" class="primary">Wordに変換</button>
 </section>
 <button id="cancel" class="secondary" hidden>読み取りを中止</button>
+<p id="readStates" class="muted"></p>
 <section class="panel" id="review" hidden>
   <h2 tabindex="-1" id="reviewTitle"><span class="step">03</span>読み取った文字を確認</h2>
   <p>人名や数字は特に原稿と照らし合わせてください。空欄のままのページは元画像で保存します。変換方法やページ指定を変えると修正内容は消えます。</p>
+  <p>各行を選ぶと、読み取った原稿の位置を示します。修正した行の枠は消えます。信頼度80未満・不明の「要確認」以外も見直してください。</p>
   <div id="drafts"></div>
-  <button id="create" class="primary">確認した内容でWordを作成</button>
+  <div class="row">
+    <button id="create" class="primary">確認した内容でWordを作成</button>
+    <button id="saveText">修正後の文字をTXTで保存</button>
+  </div>
+  <p class="privacy-note">TXTは文字のみを保存します。ページの境目は改ページ文字で区切ります。</p>
 </section>
 <div id="result" hidden>
   <h2>変換結果</h2>

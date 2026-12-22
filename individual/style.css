@@ -23,3 +23,10 @@ tr:has(:checked){background:#fff4db}
   td::before{content:attr(data-label) "　";color:var(--accent);font-weight:700}
   #rosterRows td:last-child::before{display:none}
 }
+
+#matchSheet{touch-action:none;cursor:crosshair}
+#matchList{max-height:21em;overflow:auto;margin:8px 0;border:1px solid var(--line);border-radius:10px}
+#matchList p,#verdict{white-space:pre-line;padding:10px}
+#matchList p+p{border-top:1px solid var(--line)}
+#verdict:empty{display:none}
+#snips canvas{max-width:460px;margin:10px 0;border:1px solid var(--line)}

@@ -1,0 +1,86 @@
+"use strict";
+const assert=require("node:assert/strict");
+const {PDFDocument}=require("pdf-lib");
+
+module.exports=async function checkPreflight(page){
+  const source=await PDFDocument.create();
+  source.setAuthor("AUTHOR_NOT_SHOWN");
+  source.setSubject("SUBJECT_NOT_SHOWN");
+  const sheet=source.addPage([370,240]);
+  sheet.drawText("Sample Student",{x:30,y:120,size:16});
+  sheet.drawText("fixture@example.test",{x:30,y:60,size:16});
+  const photo=await page.evaluate(()=>{
+    const canvas=document.createElement("canvas");
+    canvas.width=740;
+    canvas.height=480;
+    const ctx=canvas.getContext("2d");
+    ctx.fillStyle="white";
+    ctx.fillRect(0,0,740,480);
+    ctx.fillStyle="black";
+    ctx.font="36px sans-serif";
+    ctx.fillText("090-1234-5678",120,240);
+    return canvas.toDataURL("image/jpeg");
+  });
+  source.addPage([370,240]).drawImage(await source.embedJpg(photo),{width:370,height:240});
+  await page.locator("#file").setInputFiles({name:"synthetic.pdf",mimeType:"application/pdf",buffer:Buffer.from(await source.save())});
+  const click=id=>page.locator("#"+id).click();
+  const wait=()=>page.locator("#work:not([inert])").waitFor();
+  await page.locator("#preflight > summary").click();
+  await page.locator("#preflight details summary").click();
+  await page.locator("#checkPaste").fill("出席番号\t氏名\n01\tSample Student");
+  await click("checkRoster");
+  await wait();
+  assert.match(await page.locator("#checkNames").innerText(),/Sample Student/);
+  await click("findText");
+  await wait();
+  assert.match(await page.locator("#checkInfo").innerText(),/作成者 あり.*件名 あり/);
+  assert.doesNotMatch(await page.locator("#checkInfo").innerText(),/NOT_SHOWN/);
+  assert.match(await page.locator("#checkCount").innerText(),/未判断 2件/);
+  assert.match(await page.locator("#checkPages").innerText(),/文字なし/);
+  assert.match(await page.locator("#count").innerText(),/黒塗り0件/);
+  const choose=async pattern=>{
+    await page.locator("#checkPages button").filter({hasText:pattern}).click();
+    await wait();
+  };
+  await choose(/メール/);
+  await click("checkSkip");
+  await choose(/名簿/);
+  await click("checkAccept");
+  assert.match(await page.locator("#count").innerText(),/黒塗り1件/);
+  assert.ok(await page.locator("#make").isEnabled());
+  await click("undo");
+  assert.match(await page.locator("#checkCount").innerText(),/未判断 1件/);
+  await click("redo");
+  assert.match(await page.locator("#checkCount").innerText(),/未判断 0件/);
+  await page.locator("#checkTerms").fill("NEW");
+  assert.ok(await page.locator("#make").isDisabled());
+  await click("findText");
+  await wait();
+  await page.locator("#checkStart").fill("2");
+  await page.evaluate(()=>{
+    window.nativeWorker=window.Worker;
+    window.Worker=class { constructor(){throw Error("simulated OCR unavailable");} };
+  });
+  await click("findScan");
+  await wait();
+  await page.evaluate(()=>{window.Worker=window.nativeWorker;});
+  await choose(/読取失敗/);
+  await click("checkVisual");
+  assert.match(await page.locator("#checkPages").innerText(),/読取失敗 ・ 目視済み/);
+  await click("findScan");
+  await wait();
+  assert.match(await page.locator("#checkPages").innerText(),/画像も検査/);
+  assert.match(await page.locator("#checkCount").innerText(),/画像検査 1 \/ 2/);
+  await page.locator("#file").setInputFiles({name:"image.pdf",mimeType:"application/pdf",buffer:await imageOnly(photo)});
+  await page.locator("#preflight > summary").click();
+  await click("findText");
+  await wait();
+  assert.match(await page.locator("#checkCount").innerText(),/候補は見つかりませんでした。画像や読み取れない文字も確認/);
+  assert.equal(await page.locator("#checkNames li").count(),0);
+  assert.equal(await page.locator("#download[href]").count(),0);
+};
+async function imageOnly(photo) {
+  const pdf=await PDFDocument.create();
+  pdf.addPage([370,240]).drawImage(await pdf.embedJpg(photo),{width:370,height:240});
+  return Buffer.from(await pdf.save());
+}

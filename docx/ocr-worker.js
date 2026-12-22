@@ -28,7 +28,7 @@ self.onmessage = async ({data}) => {
     if (api.SetImageFile(1, 0) !== 0) throw Error();
     core.FS.unlink("/input");
     if (api.Recognize(null) !== 0) throw Error();
-    const result = data.mode==="words" ? {tsv:api.GetTSVText(0)} : {text:api.GetUTF8Text()};
+    const result = (data.mode==="words" || data.mode==="layout") ? {tsv:api.GetTSVText(0)} : {text:api.GetUTF8Text()};
     api.Clear();
     self.postMessage(result);
   } catch {

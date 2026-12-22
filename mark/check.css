@@ -1,0 +1,14 @@
+#preflight {margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+#preflight summary {min-height:44px;padding:9px 0;font-weight:700;cursor:pointer;color:var(--accent)}
+#preflight label {display:block;margin-block:10px}
+#preflight textarea {display:block;width:100%;padding:10px;border-radius:8px;font:inherit;border:1px solid var(--line)}
+#preflight button,#preflight input {max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#preflight button {margin:4px 0}
+#checkPages {max-height:21rem;overflow:auto}
+#checkPages section {padding-block:6px;border-bottom:1px solid var(--line)}
+#checkPages button {display:block;text-align:left;font-size:.92rem}
+#checkPages button:first-child {background:var(--soft)}
+#checkEdges {min-width:0}
+#checkView {max-width:none;width:160%;margin:0}
+#checkDetail h3 {scroll-margin:12px}
+#checkNames {max-height:12rem;overflow:auto}

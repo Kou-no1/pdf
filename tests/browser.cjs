@@ -682,12 +682,15 @@ async function smoke(engine) {
       await layout(page, tool);
       assert.deepEqual(errors, []);
       await verify(page);
+      if (tool==="individual") { await page.goto(home+"individual/"); await require("./match.cjs")(page); }
+      if (tool==="mark") { await page.goto(home+"mark/"); await require("./preflight.cjs")(page); }
       if (tool==="mark") { await page.goto(home+"mark/"); await require("./pen.cjs")(page); }
       if (tool==="photos") { await page.goto(home+"photos/"); await require("./camera.cjs")(page); }
       if (tool==="individual") { await page.goto(home+"individual/"); await require("./cancel.cjs")(page); }
       if (tool==="mark") { await page.goto(home+"mark/"); await require("./proof.cjs")(page); }
       if (tool==="print") { await page.goto(home+"print/"); await require("./target.cjs")(page); }
       if (tool === "docx") { await checkOCR(page); await verticalScan(page); }
+      if (tool==="docx") { await page.goto(home+"docx/"); await require("./layout.cjs")(page); }
       if (tool === "image") await checkPassword(page);
       if (tool === "merge") await checkOffline(page);
       await page.locator('header a[href="../"]').first().click();

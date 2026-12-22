@@ -1,3 +1,4 @@
+import {preflight} from "./check.mjs";
 import {$,choice,say,render,setup} from "../tools/io.mjs";
 import {flatten} from "../tools/flatten.mjs";
 import {review} from "./review.mjs";
@@ -40,6 +41,7 @@ let batches=[], serial=0;
 const maskCount=()=>marks.flat().filter(m=>m.kind==="black").length;
 function update() {
   copies.update(marks,index,batches);
+  checks.sync();
   list();
   refresh();
 }
@@ -52,7 +54,9 @@ function change(fn) {
   update();
 }
 function append(mark) {
-  replace({...mark,uid:++serial});
+  const next={...mark,uid:++serial};
+  checks.added(next);
+  replace(next);
 }
 function margin() {
   return $("margin").valueAsNumber;
@@ -90,7 +94,7 @@ function refresh() {
   $("redo").disabled=!!drag || !histories[index].canRedo;
   const all=marks.flat();
   $("count").textContent="全体で"+all.length+"件（黒塗り"+all.filter(m=>m.kind==="black").length+"件）";
-  $("make").disabled=!all.length || !!drag;
+  $("make").disabled=!all.length || !!drag || checks.blocked();
 }
 
 async function show(pdf,n,signal) {
@@ -117,8 +121,10 @@ const {run,clear}=setup("mark",async pdf=>{
   $("noMask").hidden=true;
   marks=Array.from({length:pdf.numPages},()=>[]);
   histories=marks.map(history);
+  checks.reset(pdf.numPages);
   await show(pdf,0);
 },{onClear:()=>{proof.dispose();copies.reset();}});
+const checks=preflight({run,clear,show,refresh,append,getIndex:()=>index,getMarks:()=>marks,getSize:()=>({width,height})});
 const proof=review(run,n=>run(async ({pdf,signal})=>{
   await show(pdf,n,signal);
   $("settings").focus();
