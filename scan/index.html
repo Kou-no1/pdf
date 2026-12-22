@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="傾きや余白を整えて、読みやすいPDFにします。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/ https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js 'wasm-unsafe-eval'; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' blob: data:; font-src 'self' blob: data: https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/standard_fonts/; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>スキャン補正 | PDF道具箱</title>
+<link rel="icon" href="../assets/seed.svg">
+<link rel="stylesheet" href="../shared.css">
+<link rel="stylesheet" href="../editor/style.css">
+<script defer src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI"></script>
+<link rel="stylesheet" href="../tools/style.css">
+<link rel="stylesheet" href="./style.css">
+<script src="../transfer.js"></script>
+</head>
+<body data-tool="scan">
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../assets/seed.svg" width="34" height="34" alt="">PDF道具箱</a>
+    <a class="nav-link" href="../">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+      道具一覧に戻る
+    </a>
+  </div>
+</header>
+<main class="wrap">
+<div class="tool-title">
+  <img src="../assets/image.svg" width="120" height="96" alt="">
+  <div>
+    <div class="title-row"><h1>スキャン補正</h1><span class="badge">端末内で処理</span></div>
+    <p>傾きや余白を整えて、読みやすいPDFにします。</p>
+  </div>
+</div>
+<noscript>JavaScriptを有効にしてください。</noscript>
+<section class="panel">
+  <h2><span class="step">01</span>PDFを選択</h2>
+  <div class="drop" id="drop">
+    <input hidden type="file" id="file" accept="application/pdf,.pdf">
+    <button class="primary" id="choose" disabled>PDFを選択</button>
+    <p>または、ここにドラッグ＆ドロップ</p>
+  </div>
+  <p class="privacy-note">50 MiB・50ページまで。保護されたPDFには非対応です。ファイルとファイル名は送信しません。</p>
+</section>
+<p id="status" role="status" tabindex="-1">PDFを選択してください。</p>
+<button id="cancel" hidden>処理を中止</button>
+<section class="panel" id="work" hidden>
+<h2 id="settings" tabindex="-1"><span class="step">02</span>ページごとに補正</h2>
+<div class="row">
+  <button id="prev">前へ</button><strong id="position"></strong><button id="forward">次へ</button>
+  <button class="btn secondary" id="reset">このページを元に戻す</button>
+</div>
+<div class="controls">
+<div>
+  <fieldset><legend>表示を切り替え</legend>
+    <label><input data-view type="radio" name="view" value="original">原稿</label>
+    <label><input data-view type="radio" name="view" value="frame" checked>枠の調整</label>
+    <label><input data-view type="radio" name="view" value="after">仕上がり</label>
+  </fieldset>
+  <div class="viewport"><canvas id="sheet" aria-label="現在のページのプレビュー"></canvas></div>
+  <p class="muted" id="instructions">枠の左上と右下を動かします。赤色の枠外は出力に含まれません。</p>
+</div>
+<div>
+  <div class="row"><button id="auto" class="primary">自動調整</button><label>傾き（度） <input type="number" id="angle" min="-5" max="5" step=".25" value="0"></label></div>
+  <p class="muted">±5°以内。横向きの原稿は先にページ編集で回転してください。</p>
+  <p id="hint" class="notice" role="status" hidden></p>
+  <button id="accept" hidden>候補の枠を試す</button>
+  <fieldset><legend>枠の位置（左上を0%、右下を100%）</legend>
+    <div class="row bounds">
+      <label>左 <input type="number" id="left" min="0" max="99" step=".1"></label>
+      <label>上 <input type="number" id="top" min="0" max="99" step=".1"></label>
+      <label>右 <input type="number" id="right" min="1" max="100" step=".1"></label>
+      <label>下 <input type="number" id="bottom" min="1" max="100" step=".1"></label>
+    </div>
+    <button id="whole">余白を残す</button>
+  </fieldset>
+  <fieldset><legend>色</legend>
+    <label><input type="radio" name="tone" value="color" checked>カラー</label>
+    <label><input type="radio" name="tone" value="gray">グレー</label>
+    <label><input type="radio" name="tone" value="bw">白黒</label>
+    <div id="binary" hidden><label>白黒の境目 <input id="threshold" type="range" min="60" max="230" value="160"> <output id="level">160</output></label>
+    <p class="notice">薄い文字や罫線が消える場合があります。</p></div>
+  </fieldset>
+</div>
+</div>
+<fieldset id="copySettings"><legend>ほかのページにも適用</legend>
+  <p>自動調整の有無と色を全ページに適用し、角度・余白は各ページで再判定します。手動調整はリセットされます。</p>
+  <label><input type="checkbox" id="fixed" data-view>同じ寸法・向きだけに現在の角度と枠をそのまま複製</label>
+  <button id="copy">同じ設定を適用</button>
+</fieldset>
+<p class="note" id="pending" aria-live="polite" hidden></p>
+<p>最大180 dpiの画像PDFになります。文字検索はできません。余白カットは黒塗り用ではありません。</p>
+<button id="make" class="primary">PDFを作成</button>
+</section>
+<section class="panel" id="result" hidden>
+  <h2>作成結果</h2><p id="summary"></p>
+  <a class="primary" id="download">PDFを保存</a><div id="next"></div>
+</section>
+</main>
+<footer class="credit">© 2026 まなびたね</footer>
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>

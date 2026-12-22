@@ -19,7 +19,7 @@ const types = {
 // Use the same subdirectory as Pages. Only serve the application's static assets.
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
-  if (!/^\/pdf\/(?:image\/|merge\/|word\/|pages\/|tools\/|print\/|excel\/|mark\/|editor\/|docx\/|photos\/|assets\/)?[a-zA-Z0-9_.-]*$/.test(url.pathname)) {
+  if (!/^\/pdf\/(?:image\/|merge\/|word\/|pages\/|tools\/|print\/|scan\/|excel\/|mark\/|editor\/|docx\/|photos\/|assets\/)?[a-zA-Z0-9_.-]*$/.test(url.pathname)) {
     return res.writeHead(404).end();
   }
   const file = url.pathname.slice(5) + (url.pathname.endsWith("/") ? "index.html" : "");
@@ -653,7 +653,7 @@ async function smoke(engine) {
       await touch.exposeFunction("countTap", () => { touches++; });
       await touch.addInitScript(() => document.addEventListener("touchstart", () => window.countTap()));
       await touch.goto(home);
-      for (const tool of ["image","merge","word","pages","photos","docx","print","mark","excel"]) {
+      for (const tool of ["image","merge","word","pages","photos","docx","print","mark","scan","excel"]) {
         await touch.locator('a[href="./' + tool + '/"]').first().tap();
         await touch.waitForURL(home + tool + "/");
         assert.ok(await touch.evaluate(() => document.documentElement.scrollWidth <=
@@ -669,7 +669,7 @@ async function smoke(engine) {
     await page.goto(home);
     await layout(page, "home");
     assert.deepEqual(errors, []);
-    for (const [tool, verify] of Object.entries({ image: checkImages, merge: checkMerge, word: checkWord, pages: checkPages, photos: checkPhotos, docx: checkDocx, print: checkPrint, mark: checkMark, excel: checkExcel })) {
+    for (const [tool, verify] of Object.entries({ image: checkImages, merge: checkMerge, word: checkWord, pages: checkPages, photos: checkPhotos, docx: checkDocx, print: checkPrint, mark: checkMark, scan: require("./scan.cjs"), excel: checkExcel })) {
       await page.locator('a[href="./' + tool + '/"]').first().click();
       await page.waitForURL(home + tool + "/");
       await layout(page, tool);
@@ -700,7 +700,7 @@ async function smoke(engine) {
       const before=await saved();
       assert.ok(before.length>50 && before.every(url=>!url.includes("?")));
       await app.reload();
-      for (const tool of ["image","merge","word","pages","photos","print","mark","excel","docx"]) {
+      for (const tool of ["image","merge","word","pages","photos","print","mark","scan","excel","docx"]) {
         await app.goto(home+tool+"/");
         await app.locator("h1").waitFor();
         await app.locator("#choose:enabled").waitFor();
