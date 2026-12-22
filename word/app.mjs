@@ -12,11 +12,16 @@ function reset() {
   $("download").removeAttribute("href");
   $("result").hidden=true;
   $("list").replaceChildren();
+  $("warnings").textContent="";
+  $("prev").onclick=$("forward").onclick=null;
+  $("download").removeAttribute("download");
   output=null;
 }
 function show(item,button) {
   ToolboxTransfer.invalidate();
   for (const b of $("list").children) b.setAttribute("aria-pressed",String(b===button));
+  $("warnings").hidden=!item.skipped;
+  $("warnings").textContent=item.warnings.join(" ");
   output=item.file;
   URL.revokeObjectURL(download);
   download=URL.createObjectURL(output);
@@ -46,7 +51,7 @@ async function load(files) {
   const {signal}=controller;
   $("choose").disabled=true;
   $("cancel").hidden=false;
-  const budget={pages:0,bytes:0};
+  const budget={pages:0,bytes:0,unpacked:0,pixels:0};
   try {
     for (const [i,file] of files.entries()) {
       say((i+1)+"件目を開いています…");
@@ -56,7 +61,7 @@ async function load(files) {
       result.file=new File([result.bytes],name,{type:"application/pdf"});
       delete result.bytes;
       const button=document.createElement("button");
-      button.textContent=name+(result.skipped?"（一部省略）":"");
+      button.textContent=name+(result.skipped?"（要確認）":"");
       button.onclick=()=>show(result,button);
       $("list").append(button);
       if (!i) show(result,button);
@@ -82,4 +87,9 @@ window.addEventListener("DOMContentLoaded",()=>{
   window.ondragover=e=>e.preventDefault();
   window.ondrop=e=>{e.preventDefault();load(Array.from(e.dataTransfer.files));};
   ToolboxTransfer.buttons("word",()=>output && [output]);
+});
+
+window.addEventListener("pagehide",()=>{
+  controller?.abort();
+  reset();
 });

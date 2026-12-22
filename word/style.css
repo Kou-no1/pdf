@@ -8,3 +8,4 @@ summary,#status { font-weight:bold; color:var(--accent) }
 #list button[aria-pressed=true] { background:var(--soft); border-color:var(--accent) }
 #preview { display:block; max-width:100%; max-height:75vh; margin:15px auto; border:1px solid var(--line) }
 #controls { display:flex; gap:12px; flex-wrap:wrap; align-items:center; justify-content:center; margin-bottom:18px }
+#warnings { background:#fff4db; color:#743806; padding:12px; border-radius:10px }

@@ -692,6 +692,7 @@ async function smoke(engine) {
       await layout(page, tool);
       assert.deepEqual(errors, []);
       await verify(page);
+      if (tool==="word") { await page.goto(home+"word/"); await require("./word.cjs")(page); }
       if (tool==="individual") { await page.goto(home+"individual/"); await require("./match.cjs")(page); }
       if (tool==="mark") { await page.goto(home+"mark/"); await require("./preflight.cjs")(page); }
       if (tool==="mark") { await page.goto(home+"mark/"); await require("./pen.cjs")(page); }
