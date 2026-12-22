@@ -1,3 +1,4 @@
+import {scoring} from "./score.mjs";
 import {fitStamp,stampMark,localDate,signaturePad} from "./stamps.mjs";
 import {preflight} from "./check.mjs";
 import {$,choice,say,render,setup} from "../tools/io.mjs";
@@ -19,7 +20,7 @@ function list() {
   const entries=marks[index].filter(m=>m.kind!=="black");
   $("annotations").replaceChildren(...entries.map((m,i)=>{
     const btn=document.createElement("button");
-    btn.textContent=(i+1)+" "+(m.kind==="stamp"?m.label:titles[m.kind]);
+    btn.textContent=(i+1)+" "+(m.grade?"問"+m.grade.number+"の採点印":m.kind==="stamp"?m.label:titles[m.kind]);
     btn.setAttribute("aria-pressed",String(selected===m.uid));
     btn.onclick=()=>{selected=m.uid;list();refresh();canvas.focus();};
     return btn;
@@ -52,6 +53,7 @@ function change(fn) {
   const count=maskCount();
   clear();
   fn();
+  scores.sync();
   if(maskCount()) $("noMask").hidden=true;
   else if(count) $("noMask").hidden=false;
   update();
@@ -76,10 +78,10 @@ function refresh() {
   const current=marks[index].slice();
   if (drag) {
     if (drag.kind==="select")current[current.indexOf(drag.original)]=drag.preview;
-    else if(drag.kind!=="black" && drag.kind!=="eraser" && drag.kind!=="stamp")current.push(drag);
+    else if(drag.kind!=="black" && drag.kind!=="eraser" && drag.kind!=="stamp" && drag.kind!=="score")current.push(drag);
     else if(drag.kind==="black" && drag.x!==drag.endX && drag.y!==drag.endY)current.push(blackBox(drag,{width,height},drag.margin));
   }
-  draw(ctx,current,width);
+  draw(ctx,scores.decorate(ctx,current,index,{width,height}),width);
   const focus=current.find(m=>m.uid===selected);
   if(focus) {
     const b=bounds(focus), w=canvas.width,h=canvas.height;
@@ -97,7 +99,7 @@ function refresh() {
   $("redo").disabled=!!drag || !histories[index].canRedo;
   const all=marks.flat();
   $("count").textContent="全体で"+all.length+"件（黒塗り"+all.filter(m=>m.kind==="black").length+"件）";
-  $("make").disabled=!all.length || !!drag || checks.blocked();
+  $("make").disabled=!all.length || !!drag || checks.blocked() || scores.blocked();
 }
 
 async function show(pdf,n,signal) {
@@ -127,9 +129,12 @@ const {run,clear}=setup("mark",async pdf=>{
   marks=Array.from({length:pdf.numPages},()=>[]);
   histories=marks.map(history);
   checks.reset(pdf.numPages);
+  scores.reset();
   await show(pdf,0);
 },{onClear:()=>{proof.dispose();copies.reset();}});
 const checks=preflight({run,clear,show,refresh,append,getIndex:()=>index,getMarks:()=>marks,getSize:()=>({width,height})});
+const scores=scoring({change,refresh,clear,getPages:()=>marks,getHistories:()=>histories,
+  getIndex:()=>index,getSize:()=>({width,height})});
 const proof=review(run,n=>run(async ({pdf,signal})=>{
   await show(pdf,n,signal);
   $("settings").focus();
@@ -199,6 +204,7 @@ function hint() {
   const kind=choice("pen");
   drag=null;
   selected=null;
+  $("scorePanel").hidden=kind!=="score";
   $("stampPanel").hidden=kind!=="stamp";
   stampControls();
   $("strokeOptions").hidden=kind!=="ink" && kind!=="rect";
@@ -211,7 +217,8 @@ function hint() {
     $("hint").textContent="指やマウスで原稿を移動できます。書き込みは追加されません。";
     return;
   }
-  $("hint").textContent=kind==="stamp" ? "紙面をタップして印を置きます。「選択・移動」で位置と大きさを変えられます。" :
+  $("hint").textContent=kind==="score" ? "全問の採点後、下の一覧で合計を確定してください。" :
+    kind==="stamp" ? "紙面をタップして印を置きます。「選択・移動」で位置と大きさを変えられます。" :
     kind==="select" ? "一覧または紙面から選び、ドラッグか矢印キーで移動します。Shift＋矢印で10pt移動します。" :
     kind==="eraser" ? "追加した注釈をタップすると1件ずつ消せます。黒塗りと原稿は消せません。" :
     kind==="text" ? "文字を入力して、置きたい位置をタップしてください。" :
@@ -300,7 +307,7 @@ canvas.onpointerdown=e=>{
   }
   if(kind==="black" && !marginOk())return;
   const {x,y}=point(e);
-  if(kind==="stamp"){
+  if(kind==="stamp" || kind==="score"){
     drag={kind,id:e.pointerId,x,y};
     canvas.setPointerCapture(e.pointerId);
     return;
@@ -358,6 +365,12 @@ canvas.onpointerup=e=>{
   if (drag?.id!==e.pointerId) return;
   canvas.onpointermove(e);
   if(!drag)return;
+  if(drag.kind==="score"){
+    drag=null;
+    refresh();
+    scores.place(point(e));
+    return;
+  }
   if(drag.kind==="stamp"){
     drag=null;
     refresh();
@@ -410,14 +423,19 @@ $("undo").onclick=()=>change(()=>histories[index].undo());
 $("redo").onclick=()=>change(()=>histories[index].redo());
 
 $("make").onclick=()=>run(async ({pdf,finish,signal})=>{
+  if(scores.blocked() || checks.blocked()) {
+    say("採点と隠す候補の確認を完了してください。");
+    return;
+  }
   const bytes=await flatten({
     purpose:"mark",format:"png",dpi:180,pdf,signal,pageNos:marks.map((_,i)=>i+1),
-    paint:({ctx,base,pageNo})=>draw(ctx,marks[pageNo-1],base.width),
+    paint:({ctx,base,pageNo})=>draw(ctx,scores.decorate(ctx,marks[pageNo-1],pageNo-1,base),base.width),
     onProgress:(i,total)=>say("画像に変換中 "+i+" / "+total)
   });
   signal.throwIfAborted();
   const count=maskCount();
   if (count)await proof.begin(bytes,count,marks.length,signal);
+  else if(scores.active())finish(bytes,"採点済み.pdf","採点済みの画像PDFです。配布先と採点内容を確認してください。",true);
   else finish(bytes,"書き込み.pdf","黒塗りはありません。共有前に内容を確認してください。",true);
 });
 
