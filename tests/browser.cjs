@@ -673,6 +673,7 @@ async function smoke(engine) {
       await layout(page, tool);
       assert.deepEqual(errors, []);
       await verify(page);
+      if (tool==="print") { await page.goto(home+"print/"); await require("./target.cjs")(page); }
       if (tool === "docx") { await checkOCR(page); await verticalScan(page); }
       if (tool === "image") await checkPassword(page);
       if (tool === "merge") await checkOffline(page);

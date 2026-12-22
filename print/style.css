@@ -1,0 +1,5 @@
+#proofView.zoom canvas { width:200%; max-width:none }
+#proofView { min-height:50px }
+#verdict { margin:12px 0; font-weight:bold }
+#proof .row label { display:flex; align-items:center; gap:5px; min-height:44px }
+#attempts { padding:0 0 12px; font-variant-numeric:tabular-nums }
