@@ -1,22 +1,22 @@
 import {$,render,check,say} from "../tools/io.mjs";
-import {openProof} from "../tools/review.mjs";
+import {openProof,delayedConfirm} from "../tools/review.mjs";
 
 // Derive the proof from the same bytes later passed to finish, never the editor canvas.
 export function review(run, edit) {
   let proof, pageNo=0;
-  const canvas=$("proofCanvas");
+  const canvas=$("proofCanvas"), confirmation=delayedConfirm($("confirmProof"));
   function dispose() {
     const previous=proof;
     proof=null;
     previous?.document.destroy().catch(()=>{});
     canvas.width=canvas.height=0;
     $("proof").hidden=true;
-    $("confirmProof").disabled=true;
+    confirmation.lock();
   }
 
   async function display(no, signal) {
     const active=proof;
-    $("confirmProof").disabled=true;
+    confirmation.lock();
     $("proofPrev").disabled=$("proofNext").disabled=true;
     $("proofState").textContent="保存用のPDFを読み込んでいます…";
     const page=await active.document.getPage(no);
@@ -32,7 +32,7 @@ export function review(run, edit) {
     $("proofState").textContent=no+" / "+total+" ページ（"+(done?"確認済み":"未確認")+"）・全体で"+active.checked.size+"ページを確認";
     $("proofPrev").disabled=no===1;
     $("proofNext").disabled=no===total;
-    $("confirmProof").disabled=done;
+    if (!done) confirmation.arm(()=>active===proof && pageNo===no && !active.checked.has(no));
     canvas.parentElement.scrollTo(0,0);
     $("proofTitle").focus();
     $("proofTitle").scrollIntoView({block:"start"});

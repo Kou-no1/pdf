@@ -713,6 +713,7 @@ async function smoke(engine) {
     }
     await page.goto(home+"scan/");
     await require("./guide.cjs")(page);
+    await require("./double.cjs")(page,home);
     assert.deepEqual(errors, []);
     if (engine===chromium) {
       let app=await setup({serviceWorkers:"allow"});
