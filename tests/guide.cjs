@@ -73,6 +73,20 @@ module.exports=async function checkGuide(page) {
   await print.close();
   await page.goto(home+"individual/");
   assert.equal(await page.locator("[data-target]").count(),0);
+
+  // Even a failed replacement must retire the previous result.
+  await page.goto(home+"pages/");
+  await el("file").setInputFiles(file);
+  await el("make").click();
+  await el("download").waitFor();
+  assert.ok(await page.locator("#next button:visible").count());
+  page.once("dialog",dialog=>dialog.accept());
+  await el("file").setInputFiles({...file,name:"broken.pdf",buffer:Buffer.from("broken")});
+  await page.locator("#status").filter({hasText:"PDFを開けません"}).waitFor();
+  assert.equal(await el("download").getAttribute("href"),null);
+  assert.equal(await page.locator("#next button:visible").count(),0);
+  assert.equal(await page.locator("#grid li").count(),1);
+
   await page.goto(home);
   assert.equal(await page.locator(".purpose h2").count(),4);
   assert.equal(await page.locator(".tool").count(),14);

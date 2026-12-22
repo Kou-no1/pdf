@@ -103,6 +103,7 @@ function tab(hash="") {
       getElementById:id=>id==="next"?{append:el=>buttons.push(el)}:status
     },
     addEventListener(type,fn){(events[type]??=[]).push(fn);},
+    removeEventListener(type,fn){events[type]=events[type].filter(listener=>listener!==fn);},
     setTimeout(fn,delay){timers.set(fn,now+delay);return fn;},
     clearTimeout(fn){timers.delete(fn);},
     open(...args){opened.push(args);}
@@ -111,7 +112,8 @@ function tab(hash="") {
   runInNewContext(source("transfer.js"),context);
   return {
     transfer:context.ToolboxTransfer,buttons,location,inputs,body,channels,opened,status,
-    dispatch(type,data={}) {for(const fn of events[type])fn(data);},
+    dispatch(type,data={}) {for(const fn of events[type]??[])fn(data);},
+    listeners(type){return events[type]?.length??0;},
     click(target){buttons.find(b=>b.dataset.target===target).onclick();return channels.at(-1);},
     suspend(ms){now+=ms;},
     advance(ms){now+=ms;for(const [fn,due] of timers)if(due<=now){timers.delete(fn);fn();}}
@@ -174,6 +176,27 @@ test("A08 recipient removes the handle, rejects wrong, invalid or late data, acc
     assert.ok(ch.closed);
     ch.deliver({tool:"mark",files:[fixture()]});
     assert.equal(loaded.length,accepted);
+  }
+});
+
+test("A08 manual selection or drop cancels pending receipt and ignores queued data and timeout",()=>{
+  for(const action of ["change","drop","invalidate"]) {
+    const receiver=tab("#transfer-"+randomUUID());
+    receiver.transfer.receive("individual",()=>assert.fail("late PDF replaced the manual selection"));
+    const [channel]=receiver.channels;
+    const queued=channel.onmessage;
+    receiver.dispatch("change",{target:{type:"checkbox"}});
+    receiver.dispatch("drop",{dataTransfer:{files:[]}});
+    assert.ok(!channel.closed);
+    if (action==="change") receiver.dispatch("change",{target:{type:"file",files:[fixture()]}});
+    if (action==="drop") receiver.dispatch("drop",{dataTransfer:{files:[fixture()]}});
+    if (action==="invalidate") receiver.transfer.invalidate();
+    assert.ok(channel.closed);
+    assert.equal(receiver.listeners("change"),0);
+    assert.equal(receiver.listeners("drop"),0);
+    queued({data:{tool:"individual",files:[fixture()]}});
+    receiver.advance(30001);
+    assert.equal(receiver.status.textContent,undefined);
   }
 });
 

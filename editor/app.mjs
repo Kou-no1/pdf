@@ -164,9 +164,9 @@ function load(files,captured=false){
   if(!photos&&files.length!==1)return say("PDFを1つずつ選択してください。",true);
   if(!photos&&items.length&&!confirm("編集中のPDFを置き換えますか？"))return;
   return run(async()=>{
+    invalidate();
     say("読み込み中…");
     if(photos){
-      invalidate();
       const all=items.concat(files);
       if(all.length>50||all.reduce((n,f)=>n+f.size,0)>80*MB)throw Error("合計50枚・80 MiB以内で選んでください。");
       const batch=[];

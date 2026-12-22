@@ -30,14 +30,28 @@ window.ToolboxTransfer = (() => {
     history.replaceState(null,"",location.pathname + location.search);
     const deadline=Date.now()+30000;
     const channel = new BroadcastChannel(token);
-    addEventListener("pagehide",()=>{clearTimeout(timer);channel.close()},{once:true});
-    const timer = setTimeout(() => {
+    // A manual choice takes precedence over an earlier transfer, including
+    // messages already queued when the user picked or dropped a new file.
+    function manual(event) {
+      if (event.target?.type==="file" && event.target.files?.length || event.dataTransfer?.files?.length) close();
+    }
+    function close() {
+      if (!pending.delete(close)) return false;
+      clearTimeout(timer);
+      removeEventListener("change",manual,true);
+      removeEventListener("drop",manual,true);
       channel.close();
+      return true;
+    }
+    pending.add(close);
+    addEventListener("change",manual,true);
+    addEventListener("drop",manual,true);
+    const timer = setTimeout(() => {
+      if (!close()) return;
       document.getElementById("status").textContent="受け取れませんでした。元のタブから再度お試しください。";
     },30000);
     channel.onmessage = ({data}) => {
-      clearTimeout(timer);
-      channel.close();
+      if (!close()) return;
       if (Date.now()>=deadline || data?.tool!==tool || !Array.isArray(data.files) || !data.files.length) return;
       if (tool!=="photos" && data.files.length!==1) return;
       if (data.files.every(f=>f instanceof File && f.size>0 &&
