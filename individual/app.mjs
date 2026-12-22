@@ -1,5 +1,5 @@
 import {$,choice,say,openPdf,render} from "../tools/io.mjs";
-import {openProof} from "../tools/review.mjs";
+import {openProof,delayedConfirm} from "../tools/review.mjs";
 import {createJob} from "../tools/job.mjs";
 import {parseRoster,RosterError} from "./roster.mjs";
 import {assign,exclusions,swap,ensure,PlanError} from "./plan.mjs";
@@ -7,7 +7,7 @@ import {generate,ready,archive} from "./export.mjs";
 
 import {installMatcher} from "./match-ui.mjs";
 
-const jobs=createJob();
+const jobs=createJob(), confirmation=delayedConfirm($("confirm"));
 let pdf,rows=[],plan,outputs=[],revision=0,reviewIndex,skipIndex,busy=false;
 
 const matcher=installMatcher({run,invalidate:clearOutput,getPlan:()=>plan,getPdf:()=>pdf,enableMake});
@@ -32,7 +32,7 @@ function clearOutput() {
   if ($("download").hasAttribute("href")) URL.revokeObjectURL($("download").href);
   $("download").removeAttribute("href");
   $("download").hidden=$("final").hidden=$("review").hidden=true;
-  $("confirm").disabled=true;
+  confirmation.lock();
   $("zip").hidden=false;
   for (const key of ["reviewName","progress","finalExcluded","summary"]) $(key).textContent="";
   release("proof");
@@ -241,7 +241,7 @@ function progress() {
 async function showProof(index,job) {
   matcher.clearDecision();
   release("proof");
-  $("confirm").disabled=true;
+  confirmation.lock();
   const file=outputs[index], person=plan.people[index];
   $("review").hidden=false;
   $("reviewName").textContent=file.id+" "+person.name+" ／ "+file.entry;
@@ -265,7 +265,7 @@ async function showProof(index,job) {
   jobs.assertCurrent(job);
   reviewIndex=index;
   matcher.review(index);
-  $("confirm").disabled=!matcher.canConfirm(index);
+  confirmation.arm(()=>outputs[index]===file && reviewIndex===index && !file.checked && matcher.canConfirm(index));
   say("番号と内容を全ページ確認してください。");
   return "reviewName";
 }
@@ -280,7 +280,7 @@ $("make").onclick=()=>run(async job=>{
 });
 $("zoom").oninput=()=>{ $("proof").classList.toggle("zoom",$("zoom").checked); };
 $("confirm").onclick=()=>run(async job=>{
-  $("confirm").disabled=true;
+  confirmation.lock();
   ensure(matcher.canConfirm(reviewIndex),"原稿の番号・氏名と割り当てを見直してください。");
   matcher.accept(reviewIndex);
   outputs[reviewIndex].checked=true;
