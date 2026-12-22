@@ -1,0 +1,25 @@
+.feedback{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-block:10px}
+#status{flex:1 1 320px;min-width:0}
+#status.error{color:var(--danger)}
+#cancel{margin-block:0}
+textarea{display:block;width:100%;resize:vertical;padding:10px;margin:8px 0 12px;border:1px solid var(--line);border-radius:10px;font:inherit}
+textarea:focus-visible{outline:3px solid var(--focus)}
+table{width:100%;table-layout:fixed;margin:14px 0}
+td{padding:5px 8px}
+td label,.option{display:block;padding:9px 0}
+tr:has(:checked){background:#fff4db}
+.row input[type=text]{width:9em}
+#proof.zoom canvas{width:150%;max-width:none}
+#proof p,#source,#progress{font-weight:700}
+#proof .viewport{max-height:none}
+#skipPage canvas{max-width:360px;background:#eee;margin:10px auto;border:1px solid var(--line)}
+#confirm{margin-top:12px}
+#controls[inert]{opacity:.7}
+@media(max-width:600px){
+  table,tbody,tr,td{display:block}
+  thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(100%)}
+  tr{border:1px solid var(--line);border-radius:10px;margin:8px 0;padding:6px}
+  td{border:0;padding:3px}
+  td::before{content:attr(data-label) "　";color:var(--accent);font-weight:700}
+  #rosterRows td:last-child::before{display:none}
+}
