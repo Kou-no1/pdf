@@ -1,3 +1,5 @@
+import {drawStamp} from "./stamps.mjs";
+
 // Store fractional coordinates relative to the rendered, rotated crop box.
 export function draw(ctx, marks, pageWidth) {
   const {width:w,height:h}=ctx.canvas;
@@ -10,7 +12,8 @@ export function draw(ctx, marks, pageWidth) {
   for (const m of marks) {
     if (m.kind==="black") continue;
     const x=m.x*w, y=m.y*h, dx=(m.endX-m.x)*w, dy=(m.endY-m.y)*h;
-    if (m.kind==="ink" || m.kind==="rect") {
+    if (m.kind==="stamp")drawStamp(ctx,m,x,y,dx,dy);
+    else if (m.kind==="ink" || m.kind==="rect") {
       ctx.save();
       ctx.strokeStyle=ctx.fillStyle=m.color;
       ctx.lineWidth=m.penWidth*unit;

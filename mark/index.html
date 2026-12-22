@@ -56,10 +56,36 @@
   <label><input data-view type="radio" name="pen" value="text">文字</label>
   <label><input data-view type="radio" name="pen" value="ink">手書き</label>
   <label><input data-view type="radio" name="pen" value="rect">四角</label>
+  <label><input data-view type="radio" name="pen" value="stamp">確認印・サイン</label>
   <label><input data-view type="radio" name="pen" value="select">選択・移動</label>
   <label><input data-view type="radio" name="pen" value="eraser">消しゴム</label>
   <label><input data-view type="radio" name="pen" value="black">黒塗り</label>
 </fieldset>
+<div id="stampPanel" hidden data-view>
+  <fieldset><legend>紙面に置く印</legend>
+    <label><input type="radio" name="stampKind" value="確認" checked>確認</label>
+    <label><input type="radio" name="stampKind" value="見ました">見ました</label>
+    <label><input type="radio" name="stampKind" value="再提出">再提出</label>
+    <label><input type="radio" name="stampKind" value="date">日付</label>
+    <label><input type="radio" name="stampKind" value="sign">手書きサイン</label>
+  </fieldset>
+  <div class="row" id="datePanel" hidden>
+    <label>印の日付 <input type="date" id="stampDate" autocomplete="off"></label>
+    <button id="stampToday">今日に戻す</button>
+  </div>
+  <div id="signPanel" hidden>
+    <p id="signTip">枠の中に描いてください。キーボードでは矢印で移動、スペースで線の開始・確定、Escで線を取り消します。</p>
+    <canvas width="720" height="240" id="signPad" tabindex="0" aria-label="サインを描く" aria-describedby="signTip"></canvas>
+    <button id="clearSign">サイン欄を空にする</button>
+    <p role="status" id="signState"></p>
+  </div>
+  <div class="row">
+    <label>印の幅 <input type="number" min="18" max="240" value="60" id="stampSize" step="any"> pt</label>
+    <button id="placeStamp">中央に置く</button>
+  </div>
+  <p role="status" id="stampError"></p>
+  <p class="privacy-note">印とサインは紙面に描かれます。本人認証や改ざんの検証は行いません。サイン欄はページや道具の切り替えで消えます。</p>
+</div>
 <fieldset id="strokeOptions" hidden data-view>
   <legend>手書き・四角の設定</legend>
   <label><input type="radio" name="color" value="#df1832" checked>赤</label>
@@ -70,6 +96,10 @@
 </fieldset>
 <div id="editTool" hidden>
   <div class="row" id="annotations" aria-label="注釈一覧"></div>
+  <div class="row" id="editStamp" hidden>
+    <label>印の幅 <input type="number" min="18" max="240" step="any" id="editStampSize"> pt</label>
+    <button id="resizeStamp">印の大きさを変更</button>
+  </div>
   <div id="rectSize" hidden class="row">
     <label>幅 <input id="rectW" min="0.1" type="number" step="any">pt</label>
     <label>高さ <input id="rectH" min="0.1" type="number" step="any">pt</label>

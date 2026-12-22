@@ -1,3 +1,4 @@
+import {fitStamp,stampMark,localDate,signaturePad} from "./stamps.mjs";
 import {preflight} from "./check.mjs";
 import {$,choice,say,render,setup} from "../tools/io.mjs";
 import {flatten} from "../tools/flatten.mjs";
@@ -18,13 +19,15 @@ function list() {
   const entries=marks[index].filter(m=>m.kind!=="black");
   $("annotations").replaceChildren(...entries.map((m,i)=>{
     const btn=document.createElement("button");
-    btn.textContent=(i+1)+" "+titles[m.kind];
+    btn.textContent=(i+1)+" "+(m.kind==="stamp"?m.label:titles[m.kind]);
     btn.setAttribute("aria-pressed",String(selected===m.uid));
     btn.onclick=()=>{selected=m.uid;list();refresh();canvas.focus();};
     return btn;
   }));
   if(!entries.length)$("annotations").textContent="このページに選択できる注釈はありません。";
   $("removeMark").disabled=!current;
+  $("editStamp").hidden=current?.kind!=="stamp";
+  if(current?.kind==="stamp")$("editStampSize").value=current.size;
   $("rectSize").hidden=current?.kind!=="rect";
   if(current?.kind==="rect"){
     $("rectW").value=(Math.abs(current.endX-current.x)*width).toFixed(2);
@@ -73,7 +76,7 @@ function refresh() {
   const current=marks[index].slice();
   if (drag) {
     if (drag.kind==="select")current[current.indexOf(drag.original)]=drag.preview;
-    else if(drag.kind!=="black" && drag.kind!=="eraser")current.push(drag);
+    else if(drag.kind!=="black" && drag.kind!=="eraser" && drag.kind!=="stamp")current.push(drag);
     else if(drag.kind==="black" && drag.x!==drag.endX && drag.y!==drag.endY)current.push(blackBox(drag,{width,height},drag.margin));
   }
   draw(ctx,current,width);
@@ -102,6 +105,7 @@ async function show(pdf,n,signal) {
   let preview;
   try {preview=await render(page,180,undefined,6000000,signal);}
   finally {page.cleanup();}
+  resetStampInput();
   index=n;
   selected=null;
   drag=null;
@@ -117,6 +121,7 @@ async function show(pdf,n,signal) {
 
 const {run,clear}=setup("mark",async pdf=>{
   batches=[];
+  $("stampDate").value=localDate();
   $("caption").value=$("copyRange").value="";
   $("noMask").hidden=true;
   marks=Array.from({length:pdf.numPages},()=>[]);
@@ -152,10 +157,50 @@ const copies=copyControls({
 $("prev").onclick=()=>run(({pdf,signal})=>show(pdf,index-1,signal),false,false);
 $("nextPage").onclick=()=>run(({pdf,signal})=>show(pdf,index+1,signal),false,false);
 $("zoom").onchange=()=>canvas.classList.toggle("zoom",$("zoom").checked);
+const pad=signaturePad($("signPad"),$("signState"));
+function resetStampInput(){
+  pad.clear();
+  $("stampError").textContent="";
+}
+function stampControls() {
+  resetStampInput();
+  $("signPanel").hidden=choice("stampKind")!=="sign";
+  $("datePanel").hidden=choice("stampKind")!=="date";
+}
+$("stampPanel").onchange=e=>{if(e.target.name==="stampKind")stampControls();};
+$("clearSign").onclick=resetStampInput;
+$("stampToday").onclick=()=>$("stampDate").value=localDate();
+function placeStamp(position) {
+  try {
+    const m=stampMark({stamp:choice("stampKind"),date:$("stampDate").value,
+      lines:pad.read(),size:$("stampSize").valueAsNumber,x:position?.x??0,y:position?.y??0},{width,height});
+    if(!position) {
+      const dx=(1-m.endX)/2,dy=(1-m.endY)/2;
+      append(move(m,dx,dy));
+    } else append(m);
+    resetStampInput();
+    canvas.focus();
+    canvas.scrollIntoView({block:"nearest"});
+  } catch(e) {
+    $("stampError").textContent=e.message;
+    $("stampError").scrollIntoView({block:"nearest"});
+  }
+}
+$("placeStamp").onclick=()=>placeStamp();
+$("resizeStamp").onclick=()=>{
+  const mark=active();
+  if(mark?.kind!=="stamp")return;
+  try {
+    replace(fitStamp(mark,$("editStampSize").valueAsNumber,{width,height}));
+    canvas.focus();
+  } catch(e) {say(e.message);$("status").focus();}
+};
 function hint() {
   const kind=choice("pen");
   drag=null;
   selected=null;
+  $("stampPanel").hidden=kind!=="stamp";
+  stampControls();
   $("strokeOptions").hidden=kind!=="ink" && kind!=="rect";
   $("editTool").hidden=kind!=="select";
   if(marks) {list();refresh();}
@@ -166,7 +211,8 @@ function hint() {
     $("hint").textContent="指やマウスで原稿を移動できます。書き込みは追加されません。";
     return;
   }
-  $("hint").textContent=kind==="select" ? "一覧または紙面から選び、ドラッグか矢印キーで移動します。Shift＋矢印で10pt移動します。" :
+  $("hint").textContent=kind==="stamp" ? "紙面をタップして印を置きます。「選択・移動」で位置と大きさを変えられます。" :
+    kind==="select" ? "一覧または紙面から選び、ドラッグか矢印キーで移動します。Shift＋矢印で10pt移動します。" :
     kind==="eraser" ? "追加した注釈をタップすると1件ずつ消せます。黒塗りと原稿は消せません。" :
     kind==="text" ? "文字を入力して、置きたい位置をタップしてください。" :
     kind==="black" ? "隠す部分の左上から右下へ、余裕を持ってドラッグしてください。" :
@@ -254,6 +300,11 @@ canvas.onpointerdown=e=>{
   }
   if(kind==="black" && !marginOk())return;
   const {x,y}=point(e);
+  if(kind==="stamp"){
+    drag={kind,id:e.pointerId,x,y};
+    canvas.setPointerCapture(e.pointerId);
+    return;
+  }
   if(kind==="select" || kind==="eraser") {
     const box=canvas.getBoundingClientRect();
     const m=hit(marks[index],{x,y},{width:box.width,height:box.height,ptWidth:width});
@@ -307,6 +358,12 @@ canvas.onpointerup=e=>{
   if (drag?.id!==e.pointerId) return;
   canvas.onpointermove(e);
   if(!drag)return;
+  if(drag.kind==="stamp"){
+    drag=null;
+    refresh();
+    placeStamp(point(e));
+    return;
+  }
   if(drag.kind==="select" || drag.kind==="eraser"){
     const {kind,original,preview}=drag;
     drag=null;
@@ -365,6 +422,8 @@ $("make").onclick=()=>run(async ({pdf,finish,signal})=>{
 });
 
 window.addEventListener("pagehide",()=>{
+  resetStampInput();
+  $("stampDate").value="";
   base.width=base.height=canvas.width=canvas.height=0;
   $("caption").value=$("copyRange").value="";
   marks=histories=drag=selected=null;
