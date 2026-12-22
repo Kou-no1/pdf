@@ -110,7 +110,7 @@ function tab(hash="") {
   context.window=context;
   runInNewContext(source("transfer.js"),context);
   return {
-    transfer:context.ToolboxTransfer,location,inputs,body,channels,opened,status,
+    transfer:context.ToolboxTransfer,buttons,location,inputs,body,channels,opened,status,
     dispatch(type,data={}) {for(const fn of events[type])fn(data);},
     click(target){buttons.find(b=>b.dataset.target===target).onclick();return channels.at(-1);},
     suspend(ms){now+=ms;},
@@ -187,4 +187,36 @@ test("A08 history restore purges input and closes pending receive before reloadi
   assert.ok(receiver.channels[0].closed);
   receiver.dispatch("pageshow",{persisted:true});
   assert.ok(receiver.location.reloaded);
+});
+
+test("C08 prohibit receiving-only, comparison and archive senders, and reject stale/multiple payloads",()=>{
+  for(const source of ["individual","compare","batch"]){
+    const sender=tab();
+    sender.transfer.buttons(source,()=>[fixture()]);
+    assert.equal(sender.buttons.length,0);
+  }
+  for(const files of [null,[],[fixture(),fixture()],[new File(["PK"],"test.zip",{type:"application/zip"})]]){
+    const sender=tab();
+    sender.transfer.buttons("pages",()=>files);
+    sender.click("mark");
+    assert.equal(sender.opened.length,0);
+    assert.equal(sender.channels.length,0);
+  }
+});
+
+test("C08 keep all fourteen tools in the catalog and offline release without test assets",()=>{
+  const self={};
+  runInNewContext(source("offline-assets.js"),{self});
+  const files=new Set(self.release.files.map(([name])=>name));
+  assert.equal(files.size,self.release.files.length);
+  const cards=Array.from(source("index.html").matchAll(/href="\.\/(\w+)\/" class="tool /g),m=>m[1]);
+  assert.equal(cards.length,14);
+  for (const id of ["image","merge","pages","word","docx","photos","print","mark","excel","scan","individual","compare","batch","worksheet"]) {
+    assert.ok(cards.includes(id));
+    assert.ok(files.has(id+"/index.html"));
+    assert.ok(source(id+"/index.html").includes("../transfer.js"));
+  }
+  for (const name of files) {
+    assert.doesNotMatch(name,/(?:^|\/)tests?\/|\.test\.|\.pdf$|\.zip$|\.csv$|\.docx$/i);
+  }
 });
