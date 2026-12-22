@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="複数のPDFを順番に圧縮・回転・連番命名し、ZIPにまとめます。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/ https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js 'wasm-unsafe-eval'; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' blob: data:; font-src 'self' blob: data: https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/standard_fonts/; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>まとめて処理 | PDF道具箱</title>
+<link rel="icon" href="../assets/seed.svg">
+<link rel="stylesheet" href="../shared.css">
+<link rel="stylesheet" href="../editor/style.css">
+<script defer src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI"></script>
+<link rel="stylesheet" href="../tools/style.css">
+<link rel="stylesheet" href="./style.css">
+<script src="../transfer.js"></script>
+</head>
+<body data-tool="batch">
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../assets/seed.svg" width="34" height="34" alt="">PDF道具箱</a>
+    <a class="nav-link" href="../">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+      道具一覧に戻る
+    </a>
+  </div>
+</header>
+<main class="wrap">
+<div class="tool-title">
+  <img src="../assets/batch.svg" width="120" height="96" alt="">
+  <div>
+    <div class="title-row"><h1>まとめて処理</h1><span class="badge">端末内で処理</span></div>
+    <p>複数のPDFを順番に圧縮・回転・連番命名し、ZIPにまとめます。</p>
+  </div>
+</div>
+<noscript>JavaScriptを有効にしてください。</noscript>
+<div class="feedback"><p id="status" role="status" tabindex="-1">PDFを選択してください。</p>
+<button id="cancel" hidden>処理を中止</button><button id="reset">すべて消去</button></div>
+<div id="controls">
+<section class="panel">
+  <h2><span class="step">01</span>PDFを選択</h2>
+  <div class="drop">
+    <input id="file" type="file" accept="application/pdf,.pdf" multiple hidden>
+    <button class="primary" id="choose" disabled>PDFを選択</button>
+    <p>または、ここにドラッグ＆ドロップ</p>
+  </div>
+  <p class="privacy-note">最大10件、合計50 MiB・100ページ、1件50ページまで。パスワード付きPDFやZIPは使えません。ファイルやファイル名は送信しません。選び直すと一覧を置き換えます。</p>
+</section>
+<section id="work" class="panel" hidden>
+  <h2 id="settings" tabindex="-1"><span class="step">02</span>処理を1つ選択</h2>
+  <div id="options">
+    <fieldset><legend>全ファイル共通の処理</legend>
+      <label><input type="radio" name="operation" value="compress" autocomplete="off" checked>目標容量に圧縮</label>
+      <label><input type="radio" name="operation" value="rotate" autocomplete="off">全ページを回転</label>
+      <label><input type="radio" name="operation" value="rename" autocomplete="off">連番命名のみ</label>
+    </fieldset>
+    <div id="compression">
+      <label>1件あたりの目標 <input id="target" type="number" value="2" min="0.1" max="50" step="0.1" autocomplete="off"> MB</label>
+      <p class="privacy-note">0.1〜50 MB（1 MB＝1,000,000バイト）。目標以内なら元のPDFを使います。それ以外は画像化するため文字の選択・検索ができなくなり、容量が増える場合もあります。</p>
+    </div>
+    <fieldset id="rotation" hidden><legend>時計回りに追加する角度</legend>
+      <label><input type="radio" name="angle" value="90" autocomplete="off" checked>90°</label>
+      <label><input type="radio" name="angle" value="180" autocomplete="off">180°</label>
+      <label><input type="radio" name="angle" value="270" autocomplete="off">270°</label>
+    </fieldset>
+    <label class="option"><input id="original" type="checkbox" autocomplete="off">連番の後に元のファイル名も入れる</label>
+  </div>
+  <p class="notice">連番にしても文書内の個人情報は消えません。回転・命名だけのときや元のPDFを使うときは、内部の情報も残ります。</p>
+  <h2 id="plan" tabindex="-1"><span class="step">03</span>順序・保存名を確認</h2>
+  <p id="total"></p>
+  <ol id="queue"></ol>
+  <div class="row">
+    <button class="primary" id="make">処理を開始</button>
+    <button id="retry" hidden>失敗したものだけ再試行</button>
+  </div>
+</section>
+<section class="panel" id="summary" hidden>
+  <h2 id="final" tabindex="-1"><span class="step">04</span>対象を確認して保存</h2>
+  <p id="stats" aria-live="polite"></p><p id="omitted" class="notice"></p>
+  <label id="partial" class="option"><input id="ack" type="checkbox" autocomplete="off">上の除外内容を確認し、対象分だけ保存します</label>
+  <button id="zip" class="primary" disabled>ZIPを作成</button>
+  <a id="download" class="primary" download="まとめて処理.zip" hidden>ZIPを保存</a>
+  <p class="privacy-note">出力の合計・ZIPはそれぞれ100 MiBまで。ZIPにパスワードは付きません。保存前に対象と件数を確認してください。</p>
+</section>
+</div>
+</main>
+<footer class="credit">© 2026 まなびたね</footer>
+<script type="module" src="./app.mjs"></script>
+</body></html>

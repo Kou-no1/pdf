@@ -1,0 +1,16 @@
+.feedback{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-block:10px}
+#status{flex:1 1 320px;min-width:0}
+#cancel,#work button.primary{margin:0}
+#target{width:7em}
+#controls[inert]{opacity:.7}
+#queue{list-style:none;padding:0}
+#queue li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin:9px 0}
+#queue .row{margin:0}
+#queue .row button{min-width:62px}
+#queue .entry{font-weight:bold}
+#queue .input{color:var(--muted);font-size:.9rem}
+#queue .outcome{font-weight:700;color:var(--accent)}
+#queue .attention{color:var(--danger)}
+#queue .option{grid-column:1/-1}
+.option{display:block;padding:10px 0;min-height:44px}
+@media(max-width:640px){#queue li{grid-template-columns:minmax(0,1fr)}}

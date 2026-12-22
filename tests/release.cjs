@@ -8,7 +8,7 @@ const files=[];
 function add(file,path=file) {
   files.push([path,"sha256-"+hash(fs.readFileSync(file))]);
 }
-for (const dir of ["","assets/","docx/","editor/","image/","merge/","pages/","photos/","word/","tools/","print/","mark/","scan/","individual/","compare/","excel/"]) {
+for (const dir of ["","assets/","docx/","editor/","image/","merge/","pages/","photos/","word/","tools/","print/","mark/","scan/","individual/","compare/","batch/","excel/"]) {
   for (const file of fs.readdirSync(dir||".").sort()) {
     if (!/\.(html|css|svg|png|webmanifest|m?js)$/.test(file) || /\.test\.|^(sw|offline-assets)\.js$/.test(file)) continue;
     add(dir+file);
