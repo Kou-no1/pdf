@@ -225,7 +225,7 @@ if(window.PDFLib){
     $("camera").onchange=e=>{const files=Array.from(e.target.files);e.target.value="";load(files,true)};
   }
   say("ファイルを選択してください。");
-  ToolboxTransfer.buttons(tool,()=>output&&[new File([output.blob],output.name,{type:"application/pdf"})]);
+  ToolboxTransfer.buttons(tool,()=>output&&output.name.endsWith(".pdf")&&[new File([output.blob],output.name,{type:"application/pdf"})]);
   ToolboxTransfer.receive(tool,load);
 }else say("PDF処理プログラムを読み込めません。通信状態を確認して再読み込みしてください。",true);
 

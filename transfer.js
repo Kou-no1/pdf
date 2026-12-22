@@ -13,7 +13,17 @@ window.ToolboxTransfer = (() => {
     if (document.body) document.body.hidden=true;
   });
   window.addEventListener("pageshow",e=>{if(e.persisted) location.reload();});
-  const labels = {scan:"スキャン補正", individual:"個人別に分ける", print:"圧縮・印刷", mark:"書き込み・黒塗り", excel:"Excelに変換", docx:"Wordに変換", pages:"ページを編集", merge:"別のPDFと連結", image:"画像に変換", photos:"選択画像をPDFに"};
+  const labels = {worksheet:"プリント再利用", scan:"スキャン補正", individual:"個人別に分ける", print:"圧縮・印刷", mark:"書き込み・黒塗り", excel:"Excelに変換", docx:"Wordに変換", pages:"ページを編集", merge:"別のPDFと連結", image:"画像に変換", photos:"選択画像をPDFに"};
+  const pdfTargets=["pages","merge","image","docx","print","mark","excel","scan","individual","worksheet"];
+  const nextStep={
+    photos:"写真 → 補正 → PDF。追加前に切り抜きと向きを確認します。PDFをさらに補正するとJPEGを再圧縮する場合があります。",
+    scan:"補正PDF → OCR → Word。「Wordに変換」で画像OCRを選び、読み取った文字を校正します。画像化したPDFは文字検索できません。",
+    mark:"黒塗り確認 → 圧縮。確認した画像PDFを圧縮できます。文字検索はできません。再圧縮後は細い文字を確認してください。",
+    print:"JPEGにすると文字検索ができません。繰り返し圧縮すると画質が落ちるので、元の原稿からやり直してください。",
+    word:"このPDFは画像です。文字の検索はできません。印刷する前に各ページの体裁を確認してください。",
+    worksheet:"画像PDFになりました。余白や答えの消し残しを確認してから印刷してください。",
+    image:"画像を選び、写真と同じ手順でPDFにできます。画像化すると文字検索はできません。"
+  };
   function receive(tool, load) {
     const token = location.hash.slice(1);
     if (!/^transfer-[a-f0-9-]{36}$/.test(token) || !window.BroadcastChannel) return;
@@ -37,21 +47,28 @@ window.ToolboxTransfer = (() => {
   }
   function buttons(source, getFiles) {
     const box = document.getElementById("next");
-    if (source==="individual" || !window.BroadcastChannel || !crypto.randomUUID) return;
+    if (!box || ["individual","batch","compare"].includes(source)) return;
     const hint = document.createElement("p");
-    hint.textContent="続けて使う（新しいタブ）";
+    const supported=!!window.BroadcastChannel && !!window.crypto?.randomUUID;
+    hint.textContent=(nextStep[source]||"仕上がりを確認して次の道具を選びます。")+
+      (supported?" 新しいタブで読み込みが終わるまで、ここを開いておいてください。":"")+
+      " 渡せないときは保存して開き直してください。";
     box.append(hint);
-    for (const target of source==="image" ? ["photos"] : ["pages","merge","image","docx","print","mark","excel","scan","individual"]) {
+    if (!supported) return;
+    const first={mark:"print",scan:"docx",photos:"scan"}[source];
+    const targets=source==="image"?["photos"]:first?[first,...pdfTargets.filter(t=>t!==first)]:pdfTargets;
+    for (const target of targets) {
       if (source===target) continue;
       const button = document.createElement("button");
       button.type="button";
       button.dataset.target=target;
-      button.className="btn secondary";
+      button.className=target===first?"btn primary":"btn secondary";
       button.textContent=labels[target];
       button.onclick=()=>{
         invalidate();
         const files=getFiles();
-        if (!files?.length) return;
+        if (!files?.length || box.hidden) return;
+        if (source!=="image" && (files.length!==1 || files[0].type!=="application/pdf")) return;
         const token="transfer-"+crypto.randomUUID();
         const deadline=Date.now()+30000;
         const channel=new BroadcastChannel(token);

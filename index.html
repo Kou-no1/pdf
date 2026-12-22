@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#106956">
   <script src="./offline.js" defer></script>
   <title>PDF道具箱 | まなびたね</title>
-  <meta name="description" content="PDFをPNG・JPEGに変換、複数のPDFを連結、PDFとWordの相互変換。先生の教材づくりと資料配布に役立つ9つの道具。">
+  <meta name="description" content="PDFをPNG・JPEGに変換、複数のPDFを連結、PDFとWordの相互変換。先生の教材づくりと資料配布に役立つ14の道具。">
   <link rel="icon" href="./assets/seed.svg">
   <link rel="stylesheet" href="./shared.css">
   <link rel="stylesheet" href="./home.css">
@@ -29,96 +29,127 @@
     <div class="intro">
       <div>
         <h1>PDF道具箱</h1>
-        <p>授業のプリントも、会議の資料も。<br>変換やページ編集に使える道具を集めました。</p>
+        <p>授業のプリントも、会議の資料も。<br>ファイルは端末内で処理します。</p>
       </div>
       <img src="./assets/toolbox.svg" alt="" width="340" height="220">
     </div>
-    <nav class="tools" aria-label="道具一覧">
-      <a href="./image/" class="tool picture">
-        <img src="./assets/image.svg" alt="" width="120" height="96">
-        <h2>PDFを画像に</h2>
-        <p>必要なページを選んで、PNG・JPEGで保存できます。</p>
-        <span class="badge">端末内で処理</span>
-      </a>
-      <a href="./merge/" class="tool bundle">
-        <img src="./assets/merge.svg" alt="" width="120" height="96">
-        <h2>PDFを連結</h2>
-        <p>複数のPDFを好きな順番に並べて、1つにまとめます。</p>
-        <span class="badge">端末内で処理</span>
-      </a>
-      <a href="./pages/" class="tool bundle">
-        <img src="./assets/pages.svg" alt="" width="120" height="96">
-        <h2>PDFのページ編集</h2>
-        <p>ページを分割・抽出・削除。向きや順番も変更できます。</p>
-        <span class="badge">端末内で処理</span>
-      </a>
-      <a href="./photos/" class="tool document">
-        <img src="./assets/photos.svg" alt="" width="120" height="96">
-        <h2>画像をPDFに</h2>
-        <p>写真やプリントの画像を並べて、1つのPDFにします。</p>
-        <span class="badge">端末内で処理</span>
-      </a>
-      <a href="./word/" class="tool document">
-        <img src="./assets/word.svg" alt="" width="120" height="96">
-        <h2>WordをPDFに</h2>
-        <p>Word文書（DOCX）を端末内でPDFに変換します。</p>
-        <span class="badge">端末内で処理</span>
-      </a>
-      <a href="./docx/" class="tool document">
-        <img src="./assets/docx.svg" alt="" width="120" height="96">
-        <h2>PDFをWordに</h2>
-        <p>スキャンしたプリントも、日本語OCRで編集できる文書にします。</p>
-        <span class="badge">端末内で処理</span>
-      </a>
-      <a href="./print/" class="tool bundle">
-        <img src="./assets/print.svg" alt="" width="120" height="96">
-        <h2>圧縮・印刷</h2>
-        <p>A3に2ページ、A4に4ページ。容量の削減やページ番号の追加もできます。</p>
-        <span class="badge">端末内で処理</span>
-      </a>
-      <a href="./mark/" class="tool bundle">
-        <img src="./assets/mark.svg" alt="" width="120" height="96">
-        <h2>書き込み・黒塗り</h2>
-        <p>文字・赤丸・矢印・蛍光ペンを追加。隠したい部分は黒塗りにできます。</p>
-        <span class="badge">端末内で処理</span>
-      </a>
-      <a href="./excel/" class="tool picture">
-        <img src="./assets/excel.svg" alt="" width="120" height="96">
-        <h2>PDFをExcelに</h2>
-        <p>表の行と列を読み取り、セルを修正してExcel形式で保存します。</p>
-        <span class="badge">端末内で処理</span>
-      </a>
-      <a href="./scan/" class="tool picture">
-        <img src="./assets/image.svg" width="120" height="96" alt="">
-        <h2>スキャン補正</h2>
-        <p>傾きと余白を整え、白黒やグレーのPDFにできます。</p>
-        <span class="badge">端末内で処理</span>
-      </a>
-      <a href="./individual/" class="tool picture">
-        <img src="./assets/pages.svg" width="120" height="96" alt="">
-        <h2>個人別に分ける</h2>
-        <p>名簿と原稿を照合し、1人ずつ内容を確認してZIPにまとめます。</p>
-        <span class="badge">端末内で処理</span>
-      </a>
-      <a href="./compare/" class="tool picture">
-        <img src="./assets/compare.svg" width="120" height="96" alt="">
-        <h2>新旧PDFを比較</h2>
-        <p>2つのPDFを並べて見比べ、文字や図の違いとページの追加を確認します。</p>
-        <span class="badge">端末内で処理</span>
-      </a>
-      <a href="./batch/" class="tool picture">
-        <img src="./assets/batch.svg" width="120" height="96" alt="">
-        <h2>まとめて処理</h2>
-        <p>PDFを最大10件選び、同じ設定で圧縮・回転・連番付けのいずれかを行います。</p>
-        <span class="badge">端末内で処理</span>
-      </a>
-      <a href="./worksheet/" class="tool picture">
-        <img src="./assets/worksheet.svg" width="120" height="96" alt="">
-        <h2>プリント再利用</h2>
-        <p>PDFから問題を切り出し、解答を白く消して新しいA4プリントを作れます。</p>
-        <span class="badge">端末内で処理</span>
-      </a>
+    <nav class="jump" aria-label="目的から選ぶ">
+      <a href="#daily">よく使う</a>
+      <a href="#fix">直す・確認する</a>
+      <a href="#convert">変換する</a>
+      <a href="#class">授業で使う</a>
     </nav>
+    <section class="purpose" aria-labelledby="daily">
+      <h2 id="daily">よく使う</h2>
+      <div class="tools count-4">
+        <a href="./merge/" class="tool bundle">
+          <img src="./assets/merge.svg" alt="" width="120" height="96">
+          <h3>PDFを連結</h3>
+          <p>複数のPDFを好きな順番に並べて、1つにまとめます。</p>
+          <span class="badge">端末内で処理</span>
+        </a>
+        <a href="./pages/" class="tool bundle">
+          <img src="./assets/pages.svg" alt="" width="120" height="96">
+          <h3>PDFのページ編集</h3>
+          <p>ページを分割・抽出・削除。向きや順番も変更できます。</p>
+          <span class="badge">端末内で処理</span>
+        </a>
+        <a href="./print/" class="tool bundle">
+          <img src="./assets/print.svg" alt="" width="120" height="96">
+          <h3>圧縮・印刷</h3>
+          <p>目標容量を指定して圧縮。2面・4面印刷やページ番号も選べます。</p>
+          <span class="badge">端末内で処理</span>
+        </a>
+        <a href="./individual/" class="tool picture">
+          <img src="./assets/individual.svg" width="120" height="96" alt="">
+          <h3>個人別に分ける</h3>
+          <p>名簿と原稿を照合し、1人ずつ内容を確認してZIPにまとめます。</p>
+          <span class="badge">端末内で処理</span>
+        </a>
+      </div>
+    </section>
+    <section class="purpose" aria-labelledby="fix">
+      <h2 id="fix">直す・確認する</h2>
+      <div class="tools count-3">
+        <a href="./scan/" class="tool picture">
+          <img src="./assets/scan.svg" width="120" height="96" alt="">
+          <h3>スキャン補正</h3>
+          <p>傾きと余白を整え、白黒やグレーのPDFにできます。</p>
+          <span class="badge">端末内で処理</span>
+        </a>
+        <a href="./compare/" class="tool picture">
+          <img src="./assets/compare.svg" width="120" height="96" alt="">
+          <h3>新旧PDFを比較</h3>
+          <p>2つのPDFを並べて見比べ、文字や図の違いとページの追加を確認します。</p>
+          <span class="badge">端末内で処理</span>
+        </a>
+        <a href="./batch/" class="tool picture">
+          <img src="./assets/batch.svg" width="120" height="96" alt="">
+          <h3>まとめて処理</h3>
+          <p>PDFを最大10件選び、同じ設定で圧縮・回転・連番付けのいずれかを行います。</p>
+          <span class="badge">端末内で処理</span>
+        </a>
+      </div>
+    </section>
+    <section class="purpose" aria-labelledby="convert">
+      <h2 id="convert">変換する</h2>
+      <div class="tools count-4">
+        <a href="./image/" class="tool picture">
+          <img src="./assets/image.svg" alt="" width="120" height="96">
+          <h3>PDFを画像に</h3>
+          <p>必要なページを選んで、PNG・JPEGで保存できます。</p>
+          <span class="badge">端末内で処理</span>
+        </a>
+        <a href="./word/" class="tool document">
+          <img src="./assets/word.svg" alt="" width="120" height="96">
+          <h3>WordをPDFに</h3>
+          <p>Word文書（DOCX）を端末内でPDFに変換します。</p>
+          <span class="badge">端末内で処理</span>
+        </a>
+        <a href="./docx/" class="tool document">
+          <img src="./assets/docx.svg" alt="" width="120" height="96">
+          <h3>PDFをWordに</h3>
+          <p>スキャンしたプリントも、日本語OCRで編集できる文書にします。</p>
+          <span class="badge">端末内で処理</span>
+        </a>
+        <a href="./excel/" class="tool picture">
+          <img src="./assets/excel.svg" alt="" width="120" height="96">
+          <h3>PDFをExcelに</h3>
+          <p>表の行と列を読み取り、セルを修正してExcel形式で保存します。</p>
+          <span class="badge">端末内で処理</span>
+        </a>
+      </div>
+    </section>
+    <section class="purpose" aria-labelledby="class">
+      <h2 id="class">授業で使う</h2>
+      <div class="tools count-3">
+        <a href="./photos/" class="tool document">
+          <img src="./assets/photos.svg" alt="" width="120" height="96">
+          <h3>画像をPDFに</h3>
+          <p>写真を撮って向きや余白を補正し、順番に並べてPDFにします。</p>
+          <span class="badge">端末内で処理</span>
+        </a>
+        <a href="./worksheet/" class="tool picture">
+          <img src="./assets/worksheet.svg" width="120" height="96" alt="">
+          <h3>プリント再利用</h3>
+          <p>PDFから問題を切り出し、解答を白く消して新しいA4プリントを作れます。</p>
+          <span class="badge">端末内で処理</span>
+        </a>
+        <a href="./mark/" class="tool bundle">
+          <img src="./assets/mark.svg" alt="" width="120" height="96">
+          <h3>書き込み・黒塗り</h3>
+          <p>手書き・確認印・採点に。配布前に隠す候補を探し、黒塗りを確認できます。</p>
+          <span class="badge">端末内で処理</span>
+        </a>
+      </div>
+    </section>
+    <section class="paths panel" aria-labelledby="steps">
+      <h2 id="steps">道具を組み合わせる</h2>
+      <p>仕上がりを確認して、保存欄から次の道具を選びます。</p>
+      <a href="./photos/"><strong>写真 → 補正 → PDF</strong>追加前に向きと範囲を確認。JPEGの再圧縮で細部がぼやけることがあります。</a>
+      <a href="./scan/"><strong>補正PDF → OCR → Word</strong>傾きを直してから「PDFをWordに」で文字を読み取り、行ごとに校正します。</a>
+      <a href="./mark/"><strong>黒塗り確認 → 圧縮</strong>全ページを確認してから圧縮します。黒塗り後は画像になり、文字検索はできません。</a>
+    </section>
     <section class="panel offline">
       <h2>ネットがない場所で使う</h2>
       <p>接続中に、道具と日本語OCR辞書など約14 MBを保存します。選んだ文書や作業内容は保存しません。</p>
@@ -131,7 +162,7 @@
       <h2 id="guide-title">使い方とよくある質問</h2>
       <details>
         <summary>作ったファイルを別の道具で使うには？</summary>
-        <p>保存欄で次の作業を選ぶと、新しいタブに結果を渡します。読み込みが終わるまで元のタブを開いてください。分割したZIPとExcel出力は対象外です。</p>
+        <p>保存欄で次の作業を選ぶと、新しいタブに結果を渡します。読み込みが終わるまで元のタブを開いてください。転送できないときは保存して開き直してください。個人別のZIPはそこで完了です。ZIP・Word文書・Excel出力は渡せません。</p>
       </details>
       <details>
         <summary>ファイルはどこで処理されますか？</summary>
