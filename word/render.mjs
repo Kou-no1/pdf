@@ -34,6 +34,27 @@ async function parse(entry,budget,signal) {
   return xml;
 }
 
+// The renderer draws a single, complete inline image. Never reveal source
+// pixels that Word cropped, hid, covered with a mask, or replaced via a link.
+function checkDrawing(drawing) {
+  const blips=all(drawing,"blip");
+  const unsupported=()=>new DocumentError("切り抜き・非表示・加工・重なりのある画像は変換できません。表示部分だけの画像を行内に配置してください。");
+  if (blips.length>1 || (blips.length && attr(blips[0],"embed") && attr(blips[0],"link")))
+    throw unsupported();
+  for (const el of [drawing,...all(drawing,"*")]) {
+    if (Array.from(el.attributes).some(a=>a.localName==="hidden" && !/^(?:0|off|false)$/i.test(a.value)))
+      throw unsupported();
+    const tag=el.localName;
+    if (["srcRect","fillRect"].includes(tag) && Array.from(el.attributes).some(a=>
+      ["l","t","r","b"].includes(a.localName) && !/^[+-]?0+(?:[.]0+)?%?$/.test(a.value))) throw unsupported();
+    if (["anchor","custGeom","tile","grpSp","wgp","mask","svgBlip","imgProps","imageLayer"].includes(tag) ||
+        (tag==="prstGeom" && attr(el,"prst")!=="rect") || tag.startsWith("alpha"))
+      throw unsupported();
+    // Image recolouring, transparency and art effects are not rendered.
+    if (tag==="blip" && Array.from(el.children).some(n=>n.localName!=="extLst")) throw unsupported();
+  }
+}
+
 export async function convert(file,budget,signal,progress) {
   const zip=await window.JSZip.loadAsync(await file.arrayBuffer());
   const read=path=>parse(zip.file(path),budget,signal);
@@ -43,6 +64,15 @@ export async function convert(file,budget,signal,progress) {
   const styles=readStyles(zip.file("word/styles.xml")?await read("word/styles.xml"):null);
   const warnings=new Set();
   const remaining=new Set(all(body,"t").filter(n=>n.textContent.trim()));
+  for (const drawing of all(body,"drawing")) {
+    checkDrawing(drawing);
+    remaining.add(drawing);
+  }
+  for (const trPr of all(body,"trPr")) {
+    const flag=child(trPr,"hidden");
+    if (flag && !/^(?:0|off|false)$/i.test(attr(flag,"val")))
+      throw new DocumentError("非表示の表の行を取り除いたコピーを選んでください。");
+  }
   const incomplete=()=>new DocumentError("本文の一部を再現できません。図形・特殊な表・数式などを整理したコピーを選んでください。");
   if (["txbxContent","altChunk","footnoteReference","endnoteReference","sym","object","oMath","oMathPara","AlternateContent"].some(tag=>first(body,tag))) throw incomplete();
   if (["headerReference","footerReference"].some(tag=>first(body,tag)) ||
@@ -106,6 +136,7 @@ export async function convert(file,budget,signal,progress) {
     if (dirty && y+height>bottom) await flush();
   }
   async function picture(drawing) {
+    remaining.delete(drawing);
     const blip=first(drawing,"blip"),extent=first(drawing,"extent");
     if (!blip) { warnings.add("図形は省略しました。"); return; }
     const id=attr(blip,"embed");

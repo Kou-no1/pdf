@@ -56,5 +56,25 @@ module.exports=async function checkWordLayout(page) {
   await reject('<w:ins>'+para+'</w:ins>',styles,/変更履歴/);
   await reject(table.replace("<w:tc>",'<w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr>'),"",/結合セル/);
   await reject(para+'<w:sdt><w:t>漏れ</w:t></w:sdt>',styles,/本文の一部/);
+  const media={
+    "_rels/document.xml.rels":'<Relationships><Relationship Id="i" Target="media/p.png"/></Relationships>',
+    "media/p.png":await require("node:fs/promises").readFile(require("node:path").join(__dirname,"../assets/icon-192.png"))
+  };
+  const img='<a:blip r:embed="i"/>';
+  const drawing=xml=>'<w:p><w:r><w:drawing>'+xml+'</w:drawing></w:r></w:p>';
+  await open(para+drawing(img+'<a:srcRect r="0"/><a:prstGeom prst="rect"/>'),styles,media);
+  assert.ok(await page.locator("#result").isVisible());
+  for (const xml of [img+'<a:srcRect r="50000"/>',img+'<a:fillRect l="-5%"/>',
+    '<a:docPr hidden="1"/>'+img,img+img,img+'<a:prstGeom prst="ellipse"/>',
+    '<a:blip r:embed="i"><a:alphaModFix amt="0"/></a:blip>',img+'<a:custGeom/>',
+    '<a:anchor>'+img+'</a:anchor>','<a:blip r:embed="i" r:link="remote"/>']) {
+    await open(para+drawing(xml),styles,media);
+    assert.match(await page.locator("#status").innerText(),/画像は変換できません/);
+    assert.ok(await page.locator("#result").isHidden());
+    assert.equal(await page.locator("#download").getAttribute("href"),null);
+  }
+  await reject(para+'<w:tbl><w:tr><w:tc><w:sdt><w:sdtContent>'+drawing(img)+
+    '</w:sdtContent></w:sdt></w:tc></w:tr></w:tbl>',styles,/本文の一部/);
+  await reject(table.replace("<w:tr>","<w:tr><w:trPr><w:hidden/></w:trPr>"),"",/非表示/);
   await reject(para+" ".repeat(8*1024**2),styles,/展開後/);
 };
