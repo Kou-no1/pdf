@@ -724,7 +724,7 @@ async function smoke(engine) {
       assert.deepEqual(await saved(),before);
       assert.equal(await app.evaluate(()=>localStorage.length+sessionStorage.length),0);
       assert.deepEqual(await app.evaluate(async()=>indexedDB.databases()),[]);
-      assert.deepEqual(before,release.release.files.map(([name])=>new URL(name,home).href).sort());
+      assert.deepEqual(before,Array.from(release.release.files,([name])=>new URL(name,home).href).sort());
       assert.deepEqual(errors,[]);
       console.log("Offline Japanese PDF, OCR, DOCX and static-only cache passed");
       await ctx.close();

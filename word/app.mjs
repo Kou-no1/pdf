@@ -15,6 +15,7 @@ function reset() {
   output=null;
 }
 function show(item,button) {
+  ToolboxTransfer.invalidate();
   for (const b of $("list").children) b.setAttribute("aria-pressed",String(b===button));
   output=item.file;
   URL.revokeObjectURL(download);

@@ -96,7 +96,7 @@ function tab(hash="") {
     deliver(data) {if (!this.closed) this.onmessage({data});}
   }
   const context={
-    File,crypto:{randomUUID},location,BroadcastChannel:Channel,
+    Date:{now:()=>now},File,crypto:{randomUUID},location,BroadcastChannel:Channel,
     history:{replaceState(_s,_t,url){assert.equal(url,location.pathname);location.hash="";}},
     document:{
       body,createElement:()=>({dataset:{}}),querySelectorAll:()=>inputs,
@@ -113,6 +113,7 @@ function tab(hash="") {
     transfer:context.ToolboxTransfer,location,inputs,body,channels,opened,status,
     dispatch(type,data={}) {for(const fn of events[type])fn(data);},
     click(target){buttons.find(b=>b.dataset.target===target).onclick();return channels.at(-1);},
+    suspend(ms){now+=ms;},
     advance(ms){now+=ms;for(const [fn,due] of timers)if(due<=now){timers.delete(fn);fn();}}
   };
 }
@@ -135,6 +136,10 @@ test("A08 send only once to the selected tool within 30 seconds; suppress obsole
   first.deliver("mark");
   assert.equal(first.sent.length,1);
 
+  const paused=sender.click("mark");
+  sender.suspend(30001);
+  paused.deliver("mark");
+  assert.equal(paused.sent.length,0);
   const stale=sender.click("mark");
   assert.notEqual(stale.token,first.token);
   sender.advance(30000);

@@ -136,7 +136,7 @@
     if(!window.confirm("一覧のPDFをすべて削除しますか？ 元のファイルは削除されません。"))return;
     entries=[];changed("一覧を空にしました。");ui.choose.focus();
   });
-  ui.name.addEventListener("input",()=>{if(!available)return;const name=core.cleanOutputName(ui.name.value);ui.preview.textContent=name;ui.download.download=name;});
+  ui.name.addEventListener("input",()=>{ToolboxTransfer.invalidate();if(!available)return;const name=core.cleanOutputName(ui.name.value);ui.preview.textContent=name;ui.download.download=name;});
   ui.reload.addEventListener("click",()=>location.reload());
   ui.merge.addEventListener("click",async()=>{
     if(busy||!available||!core.canMerge(entries))return;
