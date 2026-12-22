@@ -604,6 +604,16 @@ async function smoke(engine) {
     console.log(engine.name());
     async function setup(options, live = false) {
       const context = await browser.newContext({ acceptDownloads: true, serviceWorkers: "block", ...options });
+      // Include popup tabs. Static requests must not carry document identifiers.
+      const canaries=["PROOF_SECRET","AUTHOR_NOT_SHOWN","SUBJECT_NOT_SHOWN",
+        "fixture@example.test","見本35","合成個票.pdf","名簿.csv","Sample Student"];
+      context.on("request",req=>{
+        if(!/^https?:/.test(req.url())) return;
+        const details=JSON.stringify([req.url(),req.headers()]).toLowerCase();
+        if(req.postDataBuffer()!==null || canaries.some(value=>
+          [value,encodeURIComponent(value)].some(v=>details.includes(v.toLowerCase()))))
+          errors.push("Unexpected request body or document identifier");
+      });
       await context.route(/^https?:/, route => {
         const request = route.request();
         const url = request.url();
@@ -627,7 +637,7 @@ async function smoke(engine) {
             headers: { "Access-Control-Allow-Origin": "*" }
           });
         }
-        errors.push(request.method() + " " + url);
+        errors.push(request.method() + " outside the static release list");
         return route.abort();
       });
       await context.routeWebSocket(/.*/, socket=>{ errors.push("WebSocket"); socket.close(); });
@@ -734,6 +744,17 @@ async function smoke(engine) {
       await checkDocx(app);
       await checkOCR(app);
       assert.deepEqual(await saved(),before);
+      // Check the body of every cached asset, not just its URL.
+      assert.ok(await app.evaluate(async entries=>{
+        const cache=await caches.open((await caches.keys())[0]);
+        for (const [url,expected] of entries) {
+          const response=await cache.match(url);
+          if(!response) return false;
+          const sum=new Uint8Array(await crypto.subtle.digest("SHA-256",await response.arrayBuffer()));
+          if ("sha256-"+btoa(String.fromCharCode(...sum))!==expected) return false;
+        }
+        return true;
+      },Array.from(release.release.files,([name,sum])=>[new URL(name,home).href,sum])));
       assert.equal(await app.evaluate(()=>localStorage.length+sessionStorage.length),0);
       assert.deepEqual(await app.evaluate(async()=>indexedDB.databases()),[]);
       assert.deepEqual(before,Array.from(release.release.files,([name])=>new URL(name,home).href).sort());

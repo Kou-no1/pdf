@@ -108,4 +108,67 @@ module.exports=async function checkProof(page) {
   }
   await click("undo");
   await noDownload();
+
+  // A13–16. One reverse drag on a four-page document. Compare the exact bytes
+  // offered to the PDF.js worker for review with the saved result.
+  src.removePage(4);
+  await page.locator("#file").setInputFiles({name:"PROOF_SECRET.pdf",mimeType:"application/pdf",buffer:Buffer.from(await src.save())});
+  await page.locator("#work:not([inert])").waitFor();
+  await page.setViewportSize({width:1100,height:1100});
+  await page.locator("#zoom").uncheck();
+  const draw=async(pen,from,to)=>{
+    await page.locator('[name=pen][value="'+pen+'"]').check();
+    const sheet=page.locator("#canvas");
+    await sheet.evaluate(el=>el.scrollIntoView({block:"center"}));
+    const b=await sheet.boundingBox();
+    await page.mouse.move(b.x+b.width*from,b.y+b.height*from);
+    await page.mouse.down();
+    await page.mouse.move(b.x+b.width*to,b.y+b.height*to);
+    await page.mouse.up();
+  };
+  await draw("black",.8,-.01);
+  assert.match(await text("count"),/黒塗り1件/);
+  await draw("highlight",.15,.65);
+  await page.evaluate(()=>{
+    const original=Worker.prototype.postMessage;
+    Worker.prototype.postMessage=function(m,...args){
+      if(m?.action==="GetDocRequest" && m.data.data) {
+        window.reviewBytes=Array.from(m.data.data);
+        Worker.prototype.postMessage=original;
+      }
+      return original.call(this,m,...args);
+    };
+  });
+  await click("make");
+  await page.locator("#work:not([inert])").waitFor({state:"attached"});
+  assert.ok(await page.locator("#proof").isVisible(),await text("status"));
+  for(let i=0;i<4;i++) {
+    await noDownload();
+    await click("confirmProof");
+  }
+  const [save]=await Promise.all([page.waitForEvent("download"),click("download")]);
+  const bytes=await readFile(await save.path());
+  const reviewed=await page.evaluate(()=>window.reviewBytes);
+  assert.ok(reviewed && Buffer.from(reviewed).equals(bytes));
+  const doc=await PDFDocument.load(bytes);
+  assert.equal(doc.getPageCount(),4);
+  assert.equal(doc.getTitle(),undefined);
+  assert.ok(!doc.catalog.get(PDFName.of("Names")));
+  for(const [i,pg] of doc.getPages().entries()){
+    assert.equal(pg.node.Annots()?.size()??0,0);
+    const imgs=pg.node.Resources().lookup(PDFName.of("XObject")).values();
+    assert.equal(imgs.length,1);
+    const stream=doc.context.lookup(imgs[0]);
+    const data=decodePDFRawStream(stream).decode();
+    const w=stream.dict.get(PDFName.of("Width")).asNumber(),h=stream.dict.get(PDFName.of("Height")).asNumber();
+    if(i===0) {
+      for(let y=0;y<h*.78;y++)assert.ok(data.subarray(y*w*3,(y*w+Math.floor(w*.78))*3).every(n=>n===0));
+      assert.equal(data.at(-1),255);
+    } else assert.equal(data[0],255);
+  }
+  for(const [,obj] of doc.context.enumerateIndirectObjects()) {
+    if(obj instanceof PDFRawStream && !obj.dict.get(PDFName.of("Subtype"))) {
+      assert.doesNotMatch(Buffer.from(decodePDFRawStream(obj).decode()).toString("latin1"),/PROOF_SECRET|\bBT\b/);
+    }
+  }
 };

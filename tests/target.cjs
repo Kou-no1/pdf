@@ -1,6 +1,42 @@
 "use strict";
 const assert=require("node:assert/strict");
+const path=require("node:path");
 const {PDFDocument,degrees,decodePDFRawStream}=require("pdf-lib");
+
+// A12. Check the downloaded bytes, including the physical position of each
+// selectable label. Content stream order alone cannot detect swapped slots.
+async function checkImposition(bytes,count,start) {
+  const {getDocument}=await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const result=await PDFDocument.load(Uint8Array.from(bytes));
+  assert.equal(result.getPageCount(),Math.ceil(5/count));
+  const standardFontDataUrl=path.join(path.dirname(require.resolve("pdfjs-dist/package.json")),"standard_fonts")+"/";
+  const task=getDocument({data:Uint8Array.from(bytes),standardFontDataUrl});
+  try {
+    const pdf=await task.promise;
+    for(const [i,sheet] of result.getPages().entries()) {
+      const stream=Buffer.from(decodePDFRawStream(sheet.node.Contents().lookup(0)).decode()).toString();
+      const number=String(start+i);
+      assert.ok(stream.includes(Buffer.from(number).toString("hex")));
+      const occupied=Math.min(count,5-i*count);
+      assert.equal(stream.match(/\bDo\b/g).length,occupied);
+      const page=await pdf.getPage(i+1);
+      const {width,height}=page.getViewport({scale:1});
+      const items=(await page.getTextContent()).items.filter(item=>item.str.trim());
+      assert.equal(items.length,occupied+1);
+      const [footer,...labels]=items;
+      assert.equal(footer.str,number);
+      assert.ok(footer.transform[5]>0 && footer.transform[5]<25);
+      for(const [slot,label] of labels.entries()) {
+        assert.equal(label.str,"Sheet "+(i*count+slot+1));
+        const x=label.transform[4], y=label.transform[5];
+        assert.ok(x>0 && x<width && y>25 && y<height);
+        const col=x<width/2?0:1;
+        const row=count===4 && y<(height+25)/2?1:0;
+        assert.equal(2*row+col,slot,label.str+" on sheet "+number);
+      }
+    }
+  } finally {await task.destroy();}
+}
 
 module.exports=async function checkTarget(page) {
   async function saved() {
@@ -33,8 +69,14 @@ module.exports=async function checkTarget(page) {
   assert.ok(await page.locator("#result").isHidden());
   assert.match((await make())[0],/^150 dpi/);
   assert.match(await page.locator("#summary").innerText(),/元より大きく/);
-  await page.locator('[value="four"]').check();
+  await page.locator('[value="two"]').check();
   await page.locator("#numbers").check();
+  await page.locator("#start").fill("23");
+  const two=await make();
+  assert.equal(two.length,1);
+  assert.match(two[0],/^圧縮なし/);
+  await checkImposition(await saved(),2,23);
+  await page.locator('[value="four"]').check();
   await page.locator("#start").fill("12");
   const vector=await make();
   assert.equal(vector.length,1);
@@ -48,14 +90,7 @@ module.exports=async function checkTarget(page) {
   await page.locator("#backSheet").click();
   await page.locator("#position").getByText(/原稿 1〜4ページ/).waitFor();
   assert.equal(await page.locator("#download").getAttribute("href"),link);
-  const bytes=await saved();
-  const result=await PDFDocument.load(Uint8Array.from(bytes));
-  assert.equal(result.getPageCount(),2);
-  for (const [i,sheet] of result.getPages().entries()) {
-    const stream=Buffer.from(decodePDFRawStream(sheet.node.Contents().lookup(0)).decode()).toString();
-    assert.match(stream,i===0?/3132/:/3133/);
-    assert.equal(stream.match(/\bDo\b/g).length,i===0?4:1);
-  }
+  await checkImposition(await saved(),4,12);
   await page.locator('[value="custom"]').check();
   assert.equal(await page.locator("#download").getAttribute("href"),null);
   await page.locator("#targetMB").fill("0.01");

@@ -81,6 +81,29 @@ module.exports = async function checkCancel(page) {
   }
   await confirm();
   await interrupt("zip",()=>click("#zip"),"#zip");
+
+  // A28. Exercise the real archive path up to the final size check. Only
+  // override the synthetic result's reported size, without allocating 100 MiB.
+  await confirm();
+  await page.evaluate(async()=>{
+    const {zipEngine}=await import("../engines.mjs");
+    const proto=(await zipEngine()).prototype;
+    const generate=proto.generateAsync;
+    proto.generateAsync=async function(...args) {
+      proto.generateAsync=generate;
+      const blob=await generate.apply(this,args);
+      Object.defineProperty(blob,"size",{value:100*1024**2+1});
+      return blob;
+    };
+  });
+  await click("#zip");
+  await page.locator("#status").filter({hasText:/100 MiB.*120 dpi/}).waitFor();
+  assert.equal(await page.locator("#download[href]").count(),0);
+  assert.ok(await page.locator("#final").isHidden());
+  assert.ok(await page.locator("#review").isHidden());
+  await page.locator('[name=dpi][value="120"]').check();
+  await click("#assign");
+  console.log("A28 individual: refused oversized ZIP and offered 120 dpi retry");
   await confirm();
   await click("#zip");
   const [download]=await Promise.all([page.waitForEvent("download"),click("#download[href]")]);
