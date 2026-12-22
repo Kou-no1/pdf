@@ -5,6 +5,7 @@ const $=id=>document.getElementById(id);
 const say=text=>{ $("status").textContent=text; };
 let controller,output,preview,download;
 function reset() {
+  ToolboxTransfer.invalidate();
   URL.revokeObjectURL(preview);
   URL.revokeObjectURL(download);
   $("preview").removeAttribute("src");

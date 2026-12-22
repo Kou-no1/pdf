@@ -1,11 +1,25 @@
 // A one-use same-origin channel. Only a random handle travels in the fragment.
 window.ToolboxTransfer = (() => {
+  const pending=new Set();
+  function invalidate(){
+    for (const close of pending) close();
+    pending.clear();
+  }
+  window.addEventListener("pagehide",()=>{
+    invalidate();
+    for (const el of document.querySelectorAll("input,textarea")) {
+      if (el.type==="file" || el.type==="password" || el.type==="text" || el.tagName==="TEXTAREA") el.value="";
+    }
+    if (document.body) document.body.hidden=true;
+  });
+  window.addEventListener("pageshow",e=>{if(e.persisted) location.reload();});
   const labels = {print:"圧縮・印刷", mark:"書き込み・黒塗り", excel:"Excelに変換", docx:"Wordに変換", pages:"ページを編集", merge:"別のPDFと連結", image:"画像に変換", photos:"選択画像をPDFに"};
   function receive(tool, load) {
     const token = location.hash.slice(1);
     if (!/^transfer-[a-f0-9-]{36}$/.test(token) || !window.BroadcastChannel) return;
     history.replaceState(null,"",location.pathname + location.search);
     const channel = new BroadcastChannel(token);
+    addEventListener("pagehide",()=>{clearTimeout(timer);channel.close()},{once:true});
     const timer = setTimeout(() => {
       channel.close();
       document.getElementById("status").textContent="受け取れませんでした。元のタブから再度お試しください。";
@@ -13,7 +27,10 @@ window.ToolboxTransfer = (() => {
     channel.onmessage = ({data}) => {
       clearTimeout(timer);
       channel.close();
-      if (data.tool===tool && Array.isArray(data.files) && data.files.every(f=>f instanceof File)) load(data.files);
+      if (data?.tool!==tool || !Array.isArray(data.files) || !data.files.length) return;
+      if (tool!=="photos" && data.files.length!==1) return;
+      if (data.files.every(f=>f instanceof File && f.size>0 &&
+          (tool==="photos"?["image/png","image/jpeg"].includes(f.type):f.type==="application/pdf"))) load(data.files);
     };
     channel.postMessage(tool);
   }
@@ -31,24 +48,30 @@ window.ToolboxTransfer = (() => {
       button.className="btn secondary";
       button.textContent=labels[target];
       button.onclick=()=>{
+        invalidate();
         const files=getFiles();
         if (!files?.length) return;
         const token="transfer-"+crypto.randomUUID();
         const channel=new BroadcastChannel(token);
-        const timer=setTimeout(()=>{
+        const close=()=>{
+          pending.delete(close);
+          clearTimeout(timer);
           channel.close();
+        };
+        pending.add(close);
+        const timer=setTimeout(()=>{
+          close();
           hint.textContent="転送できませんでした。ポップアップを許可するか、保存して開いてください。";
         },30000);
         channel.onmessage=({data})=>{
-          if(data!==target) return;
-          clearTimeout(timer);
+          if(data!==target || !pending.has(close)) return;
           channel.postMessage({tool:target,files});
-          channel.close();
+          close();
         };
         window.open("../"+target+"/#"+token,"_blank","noopener,noreferrer");
       };
       box.append(button);
     }
   }
-  return {receive,buttons};
+  return {receive,buttons,invalidate};
 })();

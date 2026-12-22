@@ -9,6 +9,7 @@
   function say(message,kind=""){ui.status.textContent=message;ui.status.className="status"+(kind?" "+kind:"");}
   function progress(max,value){ui.progress.hidden=false;ui.progress.max=Math.max(1,max);ui.progress.value=value;}
   function revokeOutput(){
+  ToolboxTransfer.invalidate();
     if(result){URL.revokeObjectURL(result.url);result=null;}
     ui.result.hidden=true;ui.download.removeAttribute("href");
   }

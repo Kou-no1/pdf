@@ -18,6 +18,7 @@ function sync(){
   updateResults();
 }
 function updateResults(){
+  ToolboxTransfer.invalidate();
   const chosen=S.pages.filter(p=>p.selected);
   $("results").hidden=!S.pages.length;
   $("count").textContent=S.pages.length+"枚中 "+chosen.length+"枚を選択";
@@ -30,6 +31,7 @@ function updateResults(){
 }
 function releaseCanvas(c){if(c){c.width=0;c.height=0}}
 function resetResults(){
+  ToolboxTransfer.invalidate();
   closePreview();
   for(const p of S.pages)URL.revokeObjectURL(p.thumb);
   S.pages=[];$("grid").replaceChildren();$("resultSettings").textContent="";

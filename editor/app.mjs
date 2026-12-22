@@ -14,6 +14,7 @@ function say(message,error=false) {
   if(error) $("status").focus();
 }
 function invalidate(){
+  ToolboxTransfer.invalidate();
   if(output) URL.revokeObjectURL(output.url);
   output=null;
   $("download").removeAttribute("href");

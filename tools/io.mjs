@@ -1,3 +1,4 @@
+import {createJob} from "./job.mjs";
 import {engine,CDN} from "../engines.mjs";
 import {fitPage,safeBase} from "../image/core.mjs";
 
@@ -10,14 +11,20 @@ export function check(ok, message) {
 }
 class UserError extends Error {}
 
-export async function render(page, dpi, canvas=document.createElement("canvas"), limit=6000000) {
+export async function render(page, dpi, canvas=document.createElement("canvas"), limit=6000000, signal) {
+  signal?.throwIfAborted();
   const base = page.getViewport({scale:1});
   const {width,height,scale} = fitPage(base.width,base.height,dpi,3600,limit);
   const viewport = page.getViewport({scale});
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d",{alpha:false,willReadFrequently:true});
-  await page.render({canvasContext:ctx,viewport,background:"white"}).promise;
+  const drawing=page.render({canvasContext:ctx,viewport,background:"white"});
+  const stop=()=>drawing.cancel();
+  signal?.addEventListener("abort",stop,{once:true});
+  try { await drawing.promise; }
+  catch(e) { canvas.width=canvas.height=0; throw e; }
+  finally { signal?.removeEventListener("abort",stop); }
   return {canvas,viewport,base,ctx};
 }
 
@@ -27,9 +34,38 @@ export async function encode(canvas, type="image/jpeg", quality=.94) {
   return new Uint8Array(await blob.arrayBuffer());
 }
 
-export function setup(tool, initialize) {
-  let task, file, pdf, controller, output;
+export async function openPdf(file,{bytes=50*1024**2,pages=50}={},signal) {
+  check(file && file.size>0 && file.size<=bytes,"PDFの容量を確認してください（上限"+bytes/1024**2+" MiB）。");
+  signal?.throwIfAborted();
+  const lib=await engine();
+  const data=await file.arrayBuffer();
+  signal?.throwIfAborted();
+  const task=lib.getDocument({data,cMapUrl:CDN+"cmaps/",cMapPacked:true,
+    standardFontDataUrl:CDN+"standard_fonts/",wasmUrl:CDN+"wasm/",iccUrl:CDN+"iccs/",
+    isEvalSupported:false,disableWorkerRendering:true});
+  const stop=()=>task.destroy().catch(()=>{});
+  signal?.addEventListener("abort",stop,{once:true});
+  try {
+    const pdf=await task.promise;
+    pdf.destroy=()=>task.destroy();
+    signal?.throwIfAborted();
+    check(pdf.numPages<=pages,pages+"ページを超えています。先に分割してください。");
+    return pdf;
+  } catch(e) {
+    await stop();
+    throw e;
+  } finally { signal?.removeEventListener("abort",stop); }
+}
+
+export function setup(tool, initialize, {onClear,sizeLabel=formatSize}={}) {
+  const jobs=createJob();
+  let file, pdf, controller, output;
   function clear() {
+    window.ToolboxTransfer.invalidate();
+    onClear?.();
+    release();
+  }
+  function release() {
     if (output) URL.revokeObjectURL($("download").href);
     output = null;
     $("download").removeAttribute("href");
@@ -37,7 +73,7 @@ export function setup(tool, initialize) {
   }
   function finish(data, suffix, summary, anonymous=false) {
     check(data.length <= 150*1024**2,"出力が150 MiBを超えました。ページを分割してください。");
-    clear();
+    release();
     const type = tool==="excel" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/pdf";
     output = new File([data],(anonymous ? "" : safeBase(file.name)+"_")+suffix,{type});
     $("download").download = output.name;
@@ -48,16 +84,20 @@ export function setup(tool, initialize) {
     $("download").focus();
     $("result").scrollIntoView({block:"nearest"});
   }
-  async function run(fn, cancellable=true) {
+  async function run(fn, cancellable=true, invalidate=true) {
     if (controller) return;
-    controller = new AbortController();
-    const {signal} = controller;
-    clear();
+    const job=jobs.begin();
+    const {signal}=job;
+    controller={abort:jobs.invalidate};
+    if (invalidate) clear();
     $("choose").disabled = $("work").inert = true;
     $("cancel").hidden = !cancellable;
     $("work").classList.add("busy");
     try {
-      await fn({file,pdf,signal,finish});
+      await fn({file,pdf,signal,finish:(...args)=>{
+        jobs.assertCurrent(job);
+        finish(...args);
+      }});
     } catch(e) {
       clear();
       say(signal.aborted ? "処理を中止しました。" : e instanceof UserError ? e.message :
@@ -72,30 +112,32 @@ export function setup(tool, initialize) {
     }
   }
   function load(files) {
-    return run(async () => {
-      $("work").hidden = true;
-      if (task) await task.destroy().catch(()=>{});
-      pdf = task = file = null;
-      check(files.length===1 && files[0].size && files[0].size<=50*1024**2,"50 MiB以内のPDFを1件選択してください。");
-      file = files[0];
+    return run(async ({signal}) => {
+      $("work").hidden=true;
+      await pdf?.destroy().catch(()=>{});
+      pdf=file=null;
+      check(files.length===1,"PDFを1件選択してください。");
+      file=files[0];
       say("PDFを開いています…");
-      const lib = await engine();
       check(tool==="excel" || window.PDFLib,"PDF作成の準備に失敗しました。通信を確認して再読み込みしてください。");
-      task = lib.getDocument({data:await file.arrayBuffer(),cMapUrl:CDN+"cmaps/",cMapPacked:true,
-        standardFontDataUrl:CDN+"standard_fonts/",wasmUrl:CDN+"wasm/",iccUrl:CDN+"iccs/",
-        isEvalSupported:false,disableWorkerRendering:true});
-      pdf = await task.promise;
-      const limit = tool==="excel" ? 200 : 50;
-      check(pdf.numPages<=limit,limit+"ページを超えています。先に分割してください。");
-      await initialize(pdf);
+      pdf=await openPdf(file,{pages:tool==="excel"?200:50},signal);
+      await initialize(pdf,file);
+      signal.throwIfAborted();
       $("work").hidden = false;
-      say(file.name+" ・ "+pdf.numPages+"ページ ・ "+formatSize(file.size));
-    }, false);
+      say(file.name+" ・ "+pdf.numPages+"ページ ・ "+sizeLabel(file.size));
+    });
   }
   $("choose").disabled = false;
   $("choose").onclick = () => $("file").click();
   $("file").onchange = e => { load(Array.from(e.target.files)); e.target.value=""; };
-  $("work").addEventListener("input",()=>{
+  window.addEventListener("pagehide",()=>{
+    jobs.dispose();
+    clear();
+    pdf?.destroy().catch(()=>{});
+    file=pdf=null;
+  });
+  $("work").addEventListener("input",event=>{
+    if (event.target.closest("[data-view]")) return;
     if (output) say("設定が変わりました。再作成してください。");
     clear();
   });
