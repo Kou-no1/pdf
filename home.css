@@ -25,7 +25,7 @@ h1 { font-size: clamp(2.4rem,5vw,3.6rem); letter-spacing: .04em; line-height: 1.
   transition: transform .16s, border-color .16s, box-shadow .16s;
 }
 .tool img { width: 100px; height: auto; margin: 0 0 16px -4px }
-.tool h2 { font-size: clamp(1.2rem,2vw,1.5rem) }
+.tool h3 { font-size: clamp(1.2rem,2vw,1.5rem) }
 .tool p { color: var(--muted); margin: 9px 0 22px; font-size: .95rem }
 .tool .badge { margin-top: auto }
 .picture { --tint: #dcf5e8; --arrow: #136551 }
@@ -76,7 +76,7 @@ details p { font-size: .94rem; color: var(--muted); margin: 0 10px 15px 0 }
   .tool { display: grid; grid-template-columns: min(19%,80px) 1fr; gap: 5px 14px; padding: 16px; border-radius: 16px }
   .tool img { grid-row: 1 / 4; align-self: center; width: 100%; margin: 0 }
   .tool p { margin: 0 0 3px; font-size: .86rem }
-  .tool h2 { padding-right: 24px; font-size: 1.13rem }
+  .tool h3 { padding-right: 24px; font-size: 1.13rem }
   .tool .badge { justify-self: start; padding: 3px 8px }
   .tool::after { top: 15px; right: 14px; width: 26px; height: 26px }
   .tool::before { top: 24px; right: 24px; width: 6px; height: 6px }
@@ -87,3 +87,32 @@ details p { font-size: .94rem; color: var(--muted); margin: 0 10px 15px 0 }
 .offline p { color:var(--muted); margin-top:8px }
 .offline button { font-family:inherit; font-size:1rem; margin:14px 8px 0 0; cursor:pointer }
 .offline button:disabled { opacity:.65; cursor:wait }
+
+.jump { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px }
+.jump a {
+  display:flex; align-items:center; justify-content:center; min-height:48px;
+  color:var(--accent); font-weight:700; background:var(--paper); border-radius:14px; border:1px solid var(--line)
+}
+.jump a:hover,.paths a:hover { background:var(--soft) }
+.purpose { margin-block:32px 40px }
+.purpose h2 { font-size:clamp(1.28rem,2.3vw,1.55rem); margin-bottom:16px; border-left:6px solid var(--accent); padding-left:12px; scroll-margin-top:14px }
+.tool h3 { line-height:1.4; margin:0 }
+.paths { margin-top:28px }
+.paths p { color:var(--muted); margin:8px 0 12px }
+.paths a { display:grid; grid-template-columns:minmax(220px,30%) 1fr; gap:12px; padding:16px 4px; border-top:1px solid var(--line); font-size:.94rem }
+.paths strong { color:var(--accent); font-size:1rem }
+@media (min-width:981px) {
+  .count-4 { grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px }
+  .count-4 .tool { padding:20px }
+  .count-4 .tool h3 { font-size:1.2rem }
+  .count-4 .tool img { width:80px }
+}
+@media (min-width:731px) and (max-width:980px) {
+  .count-4 { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@media (max-width:730px) {
+  .jump { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; font-size:.9rem }
+  .paths a { grid-template-columns:1fr; gap:4px }
+  .purpose { margin-block:26px 30px }
+  .intro img { width:min(23%,100px) }
+}

@@ -14,6 +14,7 @@ function say(message,error=false) {
   if(error) $("status").focus();
 }
 function invalidate(){
+  ToolboxTransfer.invalidate();
   if(output) URL.revokeObjectURL(output.url);
   output=null;
   $("download").removeAttribute("href");
@@ -93,9 +94,10 @@ async function run(fn){
   if(busy)return;
   busy=true;
   $("choose").disabled=true;
+  if(photos) $("capture").disabled=true;
   $("work").inert=true;
   try{await fn()}catch(e){say(e.message,true)}
-  finally{busy=false;$("choose").disabled=false;$("work").inert=false}
+  finally{busy=false;$("choose").disabled=false;if(photos)$("capture").disabled=false;$("work").inert=false}
 }
 
 async function readPdf(file){
@@ -127,43 +129,52 @@ async function readPdf(file){
   source=doc;items=pages;base=safeBase(file.name);$("range").value="";
 }
 
-async function photo(file){
-  const header=new Uint8Array(await file.slice(0,8).arrayBuffer());
-  if(!(header[0]===255&&header[1]===216&&header[2]===255) &&
-     ![137,80,78,71,13,10,26,10].every((v,i)=>header[i]===v))throw Error("JPEGまたはPNGを選んでください。");
+async function photo(file,adjust){
+  const {size,validatePhoto,confirmPhoto}=await import("../photos/camera.mjs");
+  await validatePhoto(file);
   const url=URL.createObjectURL(file), img=new Image();
+  let canvas=document.createElement("canvas");
   try{
     img.src=url;
-    await img.decode();
-    const w=img.naturalWidth,h=img.naturalHeight;
-    if(!w||!h||w*h>16000000)throw Error("1600万画素以下の画像を選んでください。");
-    const canvas=document.createElement("canvas");
-    const scale=Math.min(1,3000/Math.max(w,h));
-    canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
-    const ctx=canvas.getContext("2d");
+    try {await img.decode();} catch {throw Error("画像を開けませんでした。JPEGかPNGを選んでください。");}
+    // Image.decode() already respects EXIF orientation. Never apply it again.
+    Object.assign(canvas,size(img.naturalWidth,img.naturalHeight));
+    const ctx=canvas.getContext("2d",{alpha:false});
     ctx.fillStyle="white";ctx.fillRect(0,0,canvas.width,canvas.height);
     ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    img.removeAttribute("src");
+    if(adjust) {
+      const edited=await confirmPhoto(canvas);
+      if(!edited)return null;
+      canvas.width=canvas.height=0;
+      canvas=edited;
+    }
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.94));
     if(!blob)throw Error("画像を変換できませんでした。");
-    canvas.width=Math.max(1,Math.round(w*240/Math.max(w,h)));
-    canvas.height=Math.max(1,Math.round(h*240/Math.max(w,h)));
-    ctx.drawImage(img,0,0,canvas.width,canvas.height);
-    return {name:file.name,size:file.size,bytes:new Uint8Array(await blob.arrayBuffer()),thumb:canvas.toDataURL(),turn:0,selected:false};
-  }finally{URL.revokeObjectURL(url)}
+    const small=document.createElement("canvas");
+    Object.assign(small,size(canvas.width,canvas.height,240));
+    small.getContext("2d").drawImage(canvas,0,0,small.width,small.height);
+    const thumb=small.toDataURL();
+    small.width=small.height=0;
+    return {name:file.name,size:file.size,bytes:new Uint8Array(await blob.arrayBuffer()),thumb,turn:0,selected:false};
+  }finally{URL.revokeObjectURL(url);canvas.width=canvas.height=0;}
 }
-function load(files){
+function load(files,captured=false){
   if(!files.length||busy||!window.PDFLib)return;
   if(!photos&&files.length!==1)return say("PDFを1つずつ選択してください。",true);
   if(!photos&&items.length&&!confirm("編集中のPDFを置き換えますか？"))return;
   return run(async()=>{
+    invalidate();
     say("読み込み中…");
     if(photos){
       const all=items.concat(files);
       if(all.length>50||all.reduce((n,f)=>n+f.size,0)>80*MB)throw Error("合計50枚・80 MiB以内で選んでください。");
       const batch=[];
       let total=items.reduce((n,p)=>n+p.bytes.length,0);
+      const adjust=captured||$("askAdjust").checked;
       for(const f of files){
-        const page=await photo(f);
+        const page=await photo(f,adjust);
+        if(!page)return say("今回の追加を中止しました。すでにある画像はそのままです。");
         total+=page.bytes.length;
         if(total>100*MB)throw Error("画像の変換後の容量が大きすぎます。枚数を減らしてください。");
         batch.push(page);
@@ -208,7 +219,18 @@ window.ondragleave=()=>$("drop").classList.remove("over");
 window.ondrop=e=>{e.preventDefault();$("drop").classList.remove("over");load(Array.from(e.dataTransfer.files))};
 if(window.PDFLib){
   $("choose").disabled=false;
+  if(photos){
+    $("capture").disabled=false;
+    $("capture").onclick=()=>$("camera").click();
+    $("camera").onchange=e=>{const files=Array.from(e.target.files);e.target.value="";load(files,true)};
+  }
   say("ファイルを選択してください。");
-  ToolboxTransfer.buttons(tool,()=>output&&[new File([output.blob],output.name,{type:"application/pdf"})]);
+  ToolboxTransfer.buttons(tool,()=>output&&output.name.endsWith(".pdf")&&[new File([output.blob],output.name,{type:"application/pdf"})]);
   ToolboxTransfer.receive(tool,load);
 }else say("PDF処理プログラムを読み込めません。通信状態を確認して再読み込みしてください。",true);
+
+window.addEventListener("pagehide",()=>{
+  invalidate();
+  items=[];historyStack=[];source=null;
+  $("grid").replaceChildren();
+});

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="問題を切り出して、解答を白く消し、新しいA4プリントに並べます。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/ https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js 'wasm-unsafe-eval'; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' blob: data:; font-src 'self' blob: data: https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/standard_fonts/; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>プリント再利用 | PDF道具箱</title>
+<link rel="icon" href="../assets/seed.svg">
+<link rel="stylesheet" href="../shared.css">
+<link rel="stylesheet" href="../editor/style.css">
+<script defer src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI"></script>
+<link rel="stylesheet" href="../tools/style.css">
+<link rel="stylesheet" href="./style.css">
+<script src="../transfer.js"></script>
+</head>
+<body data-tool="worksheet">
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../assets/seed.svg" width="34" height="34" alt="">PDF道具箱</a>
+    <a class="nav-link" href="../">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+      道具一覧に戻る
+    </a>
+  </div>
+</header>
+<main class="wrap">
+<div class="tool-title">
+  <img src="../assets/worksheet.svg" width="120" height="96" alt="">
+  <div>
+    <div class="title-row"><h1>プリント再利用</h1><span class="badge">端末内で処理</span></div>
+    <p>問題を切り出して、解答を白く消し、新しいA4プリントに並べます。</p>
+  </div>
+</div>
+<noscript>JavaScriptを有効にしてください。</noscript>
+<section class="panel">
+  <h2><span class="step">01</span>PDFを選択</h2>
+  <div class="drop" id="drop">
+    <input hidden type="file" id="file" accept="application/pdf,.pdf">
+    <button class="primary" id="choose" disabled>PDFを選択</button>
+    <p>または、ここにドラッグ＆ドロップ</p>
+  </div>
+  <p class="privacy-note">50 MiB・50ページまで。保護されたPDFには非対応です。ファイルとファイル名は送信しません。</p>
+</section>
+<p id="status" role="status" tabindex="-1">PDFを選択してください。</p>
+<button id="cancel" hidden>処理を中止</button>
+<section class="panel" id="work" hidden>
+<h2><span class="step">02</span>問題を切り出す</h2>
+<p>原稿上で範囲をドラッグするか、位置を数値で指定してください。白消しは切り出す前に行います。</p>
+<div class="columns">
+  <div>
+    <div class="row"><button id="prev">前へ</button><b id="position"></b><button id="forward">次へ</button></div>
+    <div class="viewport"><canvas id="source" aria-label="原稿と選択範囲"></canvas></div>
+  </div>
+  <div>
+    <fieldset><legend>原稿の位置（左上0%、右下100%）</legend>
+      <div class="row">
+        <label>左 <input id="left" required type="number" step=".1" min="0" max="99.9"></label>
+        <label>上 <input id="top" required type="number" step=".1" min="0" max="99.9"></label>
+        <label>右 <input id="right" required type="number" step=".1" min=".1" max="100"></label>
+        <label>下 <input id="bottom" required type="number" step=".1" min=".1" max="100"></label>
+      </div>
+      <button id="allArea">ページ全体を選択</button>
+    </fieldset>
+    <div class="row"><button id="erase">範囲を白く消す</button><button id="undoErase">白消しを戻す</button></div>
+    <p id="masks" class="muted"></p>
+    <p class="privacy-note">白消しは、この原稿ページから今後切り出す部品だけに適用します。追加済みの部品は変わりません。個人情報を隠す場合は「書き込み・黒塗り」で確定したPDFを使ってください。</p>
+    <button id="cut" class="primary">この範囲を用紙に追加</button>
+    <p id="cropIssue" role="status" class="danger"></p>
+  </div>
+</div>
+<h2><span class="step">03</span>A4用紙に並べる</h2>
+<div class="row"><button id="backSheet">前の用紙</button><b id="sheetNumber"></b><button id="nextSheet">次の用紙</button>
+  <button id="newSheet">用紙を追加</button><button class="danger" id="removeSheet">この用紙を削除</button></div>
+<div class="columns">
+  <div>
+    <div class="row"><label><input type="radio" name="paper" value="portrait" checked>A4縦</label>
+      <label><input type="radio" name="paper" value="landscape">A4横</label></div>
+    <div class="viewport"><canvas id="paper" aria-label="新しいプリントの配置"></canvas></div>
+    <p class="muted">点線は余白10mmです。ドラッグで5mm刻み、数値欄と矢印キーで1mm刻みに調整できます。</p>
+  </div>
+  <div>
+    <div class="row"><button data-field="name">名前欄を追加</button><button data-field="date">日付欄を追加</button><button data-field="answer">解答欄を追加</button></div>
+    <p id="count" role="status"></p>
+    <div id="parts" class="row"></div>
+    <fieldset id="move" hidden><legend>選んだ部品の位置とサイズ（mm）</legend>
+      <div class="row">
+        <label>左 <input id="x" required type="number" min="0" max="297" step="1"></label>
+        <label>上 <input id="y" required type="number" min="0" max="297" step="1"></label>
+        <label>幅 <input id="width" required type="number" min="5" max="277" step="1"></label>
+      </div>
+      <p id="height"></p>
+      <div class="row"><button data-dx="-5">← 左</button><button data-dx="5">右 →</button><button data-dy="-5">↑ 上</button><button data-dy="5">↓ 下</button></div>
+      <button id="delete" class="danger">選択した部品を削除</button>
+    </fieldset>
+    <p class="notice" role="status" id="notice" hidden></p>
+  </div>
+</div>
+<p class="privacy-note">最大10枚・合計30部品。選んだ領域と追加した欄を画像にして保存します。文字検索はできません。消し忘れがないか確認してください。</p>
+<button class="primary" id="make">プリントを作成</button>
+</section>
+<section class="panel" id="result" hidden>
+  <h2>作成結果</h2><p id="summary"></p>
+  <a class="primary" id="download">PDFを保存</a><div id="next"></div>
+</section>
+</main>
+<footer class="credit">© 2026 まなびたね</footer>
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>

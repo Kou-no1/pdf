@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="名簿と原稿を見比べて、1人ずつ画像PDFを作ります。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/ https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js 'wasm-unsafe-eval'; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' blob: data:; font-src 'self' blob: data: https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/standard_fonts/; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>個人別に分ける | PDF道具箱</title>
+<link rel="icon" href="../assets/seed.svg">
+<link rel="stylesheet" href="../shared.css">
+<link rel="stylesheet" href="../editor/style.css">
+<script defer src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI"></script>
+<link rel="stylesheet" href="../tools/style.css">
+<link rel="stylesheet" href="./style.css">
+<script src="../transfer.js"></script>
+</head>
+<body data-tool="individual">
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../assets/seed.svg" width="34" height="34" alt="">PDF道具箱</a>
+    <a class="nav-link" href="../">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+      道具一覧に戻る
+    </a>
+  </div>
+</header>
+<main class="wrap">
+<div class="tool-title">
+  <img src="../assets/individual.svg" width="120" height="96" alt="">
+  <div>
+    <div class="title-row"><h1>個人別に分ける</h1><span class="badge">端末内で処理</span></div>
+    <p>名簿と原稿を見比べて、1人ずつ画像PDFを作ります。</p>
+  </div>
+</div>
+<noscript>JavaScriptを有効にしてください。</noscript>
+<div class="feedback"><p id="status" role="status" tabindex="-1">PDFを選択してください。</p>
+<button id="cancel" hidden>処理を中止</button><button id="reset">すべて消去</button></div>
+<div id="controls">
+<section class="panel">
+  <h2><span class="step">01</span>原稿を選択</h2>
+  <div class="drop">
+    <input hidden type="file" id="file" accept="application/pdf,.pdf">
+    <button class="primary" id="choose" disabled>PDFを選択</button>
+    <p>または、ここに原稿PDFをドラッグ＆ドロップ</p>
+  </div>
+  <p class="privacy-note">PDF 1件・50 MiB・100ページまで。保護されたPDFには非対応です。原稿や名簿は送信しません。</p>
+  <p id="source"></p>
+</section>
+<section id="roster" class="panel" hidden>
+  <h2><span class="step">02</span>名簿を読み込む</h2>
+  <p>見出しは「番号」または「出席番号」。必要に応じて「氏名」を追加します。1 MiB・50人まで。</p>
+  <div class="row"><input hidden type="file" id="rosterFile" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values">
+    <button id="pick">名簿ファイルを選択</button> UTF-8 または Shift_JIS</div>
+  <label for="paste">または、ExcelのセルやCSVを貼り付け</label>
+  <textarea id="paste" rows="4" placeholder="番号,氏名&#10;01,見本 あお&#10;02,見本 みどり" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+  <button id="read">貼り付けた名簿を読み込む</button>
+  <div id="rosterView" hidden>
+    <h3 id="encoding" tabindex="-1"></h3>
+    <p>全員の番号・氏名・順序を確認してください。欠席や未提出などで原稿がない人だけ「今回は対象外」にします。</p>
+    <table><thead><tr><th>番号</th><th>氏名</th><th>対象の設定</th></tr></thead><tbody id="rosterRows"></tbody></table>
+  </div>
+</section>
+<section id="work" class="panel" hidden>
+  <h2><span class="step">03</span>名簿順に割り当てる</h2>
+  <div id="settings">
+    <div class="row"><label>1人のページ数 <input id="step" autocomplete="off" type="number" min="1" max="5" value="1"></label>
+    <label>除外する原稿ページ <input id="exclude" type="text" placeholder="例 1, 7-8" autocomplete="off"></label></div>
+    <fieldset><legend>JPEG画像の解像度</legend>
+      <label><input type="radio" autocomplete="off" name="dpi" value="150" checked>150 dpi（標準）</label>
+      <label><input type="radio" autocomplete="off" name="dpi" value="120">120 dpi（軽量）</label>
+    </fieldset>
+    <label class="option"><input id="withName" autocomplete="off" type="checkbox">出力ファイル名に氏名も含める（ZIP内に氏名が残ります）</label>
+  </div>
+  <p id="excludedPeople" class="note"></p><p id="count" aria-live="polite"></p>
+  <p>白紙も1ページです。表と裏が別々にまとまった原稿は、先にページ編集で並べ直してください。再割り当てで交換と確認をリセットします。</p>
+  <button id="assign" class="primary">割り当てを表示</button>
+  <div id="allocation" hidden>
+    <h3 id="overview" tabindex="-1">割り当てと保存名</h3>
+    <table><thead><tr><th>番号・氏名</th><th>原稿ページ</th><th>保存名</th></tr></thead><tbody id="mapping"></tbody></table>
+    <details><summary>ページや2人分の割り当てを交換する</summary>
+      <p>除外したページとの交換もできます。交換後は全員の再確認が必要です。</p>
+      <div class="row"><label>原稿ページ <input id="x" type="number" min="1" max="100"></label>
+      <label>相手のページ <input id="y" type="number" min="1" max="100"></label><button id="swapPages">ページを交換</button></div>
+      <div class="row"><label>番号 <input id="a" type="text" inputmode="numeric" autocomplete="off"></label>
+      <label>相手の番号 <input id="b" type="text" inputmode="numeric" autocomplete="off"></label><button id="swapPeople">2人分を交換</button></div>
+    </details>
+    <div id="omitted" hidden>
+      <h3>除外する原稿の確認</h3>
+      <p id="skipLabel"></p>
+      <div id="skipPage"></div>
+      <button id="more">次の除外ページを確認</button>
+    </div>
+    <h3>番号・氏名の照合（任意）</h3>
+    <p>各人の先頭ページの指定欄だけを画像認識します。照合しない場合も、全員のページを目視で確認します。</p>
+    <button id="matchStart">照合する欄を指定</button>
+    <div id="matchEditor" hidden>
+      <h4 tabindex="-1" id="fieldHeading">1人目の番号を囲む</h4>
+      <p>枠は用紙の4分の1以下に絞ってください。同じ向きと寸法の原稿に適用します。欄外や読み違いに注意してください。</p>
+      <label class="option"><input type="checkbox" id="matchName" autocomplete="off">氏名欄も使う（全員の氏名が必要です）</label>
+      <fieldset><legend>指定する欄</legend>
+        <label><input type="radio" name="field" id="fieldId" value="id" autocomplete="off" checked>番号</label>
+        <label><input type="radio" name="field" id="fieldName" value="name" autocomplete="off" disabled>氏名</label>
+      </fieldset>
+      <div class="row">
+        <label>左（%）<input id="field-x" type="number" min="0" max="99.9" step=".1" autocomplete="off"></label>
+        <label>上（%）<input id="field-y" type="number" min="0" max="99.9" step=".1" autocomplete="off"></label>
+        <label>幅（%）<input id="field-w" type="number" min=".1" max="100" step=".1" autocomplete="off"></label>
+        <label>高さ（%）<input id="field-h" type="number" min=".1" max="100" step=".1" autocomplete="off"></label>
+      </div>
+      <div class="viewport"><canvas id="matchSheet" aria-label="番号や氏名をドラッグまたは数値で指定"></canvas></div>
+      <p class="notice">照合や欄の変更で、全員の確認がやり直しになります。割り当ては自動で変更しません。</p>
+      <p id="matchInfo" role="status" tabindex="-1"></p>
+      <div class="row"><button id="matchRun" disabled>照合を実行</button><button id="manualRest" hidden>未処理分を目視で確認する</button></div>
+      <div id="matchList"></div>
+      <p>不一致・要確認・未検査・失敗の欄は、作成後に原稿を見て入力が必要です。異なる人の原稿なら割り当てを直してください。</p>
+    </div>
+    <p class="notice">全ページを画像化します。文字検索はできません。ページ内にほかの人の資料が写っていないか、次の画面で確認してください。</p>
+    <button id="make" class="primary" disabled>個人別PDFを作成</button>
+  </div>
+</section>
+<section id="review" class="panel" hidden>
+  <h2><span class="step">04</span>保存するPDFの全ページを確認</h2>
+  <p role="status" id="progress"></p>
+  <h3 id="reviewName" tabindex="-1"></h3>
+  <label class="option"><input id="zoom" type="checkbox">拡大して見る</label>
+  <div id="proof"></div>
+  <p id="verdict" class="note"></p>
+  <div id="decision" hidden>
+    <p class="notice">先頭ページを目視し、原稿に印刷された番号を入力してください。名簿と異なる場合は手順03で割り当てを直し、全員を確認し直してください。</p>
+    <div id="snips"></div>
+    <div class="row">
+      <label>原稿にある番号 <input id="idCorrect" type="text" inputmode="numeric" maxlength="8" autocomplete="off" spellcheck="false"></label>
+      <label id="nameRow">原稿にある氏名 <input id="nameCorrect" type="text" autocomplete="off" spellcheck="false"></label>
+    </div>
+  </div>
+  <button class="primary" id="confirm" disabled>この番号で確認</button>
+</section>
+<section id="final" class="panel" hidden>
+  <h2 id="last" tabindex="-1"><span class="step">05</span>対象者を再確認して保存</h2>
+  <p id="finalExcluded" class="note"></p><p id="summary"></p>
+  <p class="notice">ZIP自体にパスワードはありません。まとめて配布しないでください。PDF合計・ZIPとも100 MiBまでです。</p>
+  <button id="zip" class="primary">ZIPを作成</button>
+  <a id="download" class="primary" download="個別資料.zip" hidden>個別資料.zip を保存</a>
+  <p class="muted">ここで作業は完了です。全員分のZIPは配布せず、展開した1人分の内容と宛先を照合してください。</p>
+</section>
+</div>
+</main>
+<footer class="credit">© 2026 まなびたね</footer>
+<script type="module" src="./app.mjs"></script>
+</body></html>

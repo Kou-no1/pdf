@@ -40,8 +40,13 @@
       <button id="choose" class="primary" disabled>DOCXを選択</button>
       <p>または、ここにドラッグ＆ドロップ</p>
     </div>
-    <p class="privacy-note">10件・合計50 MiBまで。パスワード保護には非対応です。初回はプログラムの取得に通信が必要です。</p>
+    <p class="privacy-note">10件・合計50 MiB・100ページまで。パスワード保護には非対応です。初回はプログラムの取得に通信が必要です。</p>
     <p>本文・簡単な表・埋め込み画像を画像形式のPDFにします。文字検索はできません。書式・改ページは変わることがあり、ヘッダーや図形、縦書きなどは再現できません。</p>
+    <details><summary>書式・画像・展開サイズの制限</summary>
+      <p>字下げ、段落間隔、改ページ、表の列幅を簡易再現します。複数セクションは最初の用紙に統一します。結合セル、非表示文字、変更履歴は整理したコピーを選んでください。外部参照画像は取得しません。</p>
+      <p>切り抜き、透過加工、非表示、重なりのある画像や浮動配置は、元画像の隠れた部分がPDFに出るおそれがあるため変換を止めます。表示部分だけを画像にして行内に配置してください。</p>
+      <p>展開後の読取量は合計100 MiB、XMLごとに8 MiB、画像ごとに15 MiBまでです。画像は長辺12000px、1枚2500万画素、合計1億画素までです。</p>
+    </details>
     <details><summary>旧形式のDOCや、元のレイアウトを保ちたいとき</summary>
       <p>端末のWordで開き、「名前を付けて保存」でPDFを選んでください。DOCXで保存し直すと道具箱でも変換できます。</p>
     </details>
@@ -52,6 +57,7 @@
     <h2 tabindex="-1" id="heading"><span class="step">02</span>仕上がりを確認</h2>
     <p>原稿と見比べて、文字や表の抜けがないか確認してください。</p>
     <div id="list"></div>
+    <p role="status" id="warnings" hidden></p>
     <img id="preview" alt="PDFの仕上がり">
     <div id="controls"><button id="prev" class="btn secondary">前へ</button><span id="page"></span><button id="forward" class="btn secondary">次へ</button></div>
     <a class="primary" id="download">PDFを保存</a>

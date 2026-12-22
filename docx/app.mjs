@@ -1,3 +1,5 @@
+import {parseTsv} from "../tools/layout.mjs";
+import {correctionPanel} from "./correction.mjs";
 import { engine, zipEngine, CDN } from "../engines.mjs";
 import { fitPage, parsePages, safeBase } from "../image/core.mjs";
 import {straighten} from "./deskew.mjs";
@@ -15,31 +17,24 @@ function clearReview() {
   $("review").hidden = true;
 }
 
-function addDraft(number, image, text) {
-  const article = document.createElement("article");
-  const source = document.createElement("details");
-  const heading = document.createElement("summary");
-  heading.textContent = number + "ページ目の原稿を見る" + (image.angle ? "（補正 " + image.angle + "°）" : "");
-  const img = document.createElement("img");
-  img.alt = number + "ページ目の原稿";
-  img.loading = "lazy";
-  img.src = URL.createObjectURL(new Blob([image.jpeg],{type:"image/jpeg"}));
-  source.append(heading,img);
-  const field = document.createElement("textarea");
-  field.id = "page-" + number;
-  field.rows = 7;
-  field.spellcheck = false;
-  field.autocomplete = "off";
-  field.setAttribute("autocorrect","off");
-  field.value = text;
-  const label = document.createElement("label");
-  label.htmlFor = field.id;
-  label.textContent = number + "ページ目" + (text ? "" : "（文字を検出できませんでした）");
-  article.append(source,label,field);
-  $("drafts").append(article);
-  drafts.push({number,image,field,url:img.src});
+let textURL;
+function discardText() {
+  if (textURL) URL.revokeObjectURL(textURL);
+  textURL=null;
 }
+$("saveText").onclick=()=>{
+  if (busy || !drafts.length) return;
+  discardText();
+  const content=drafts.map(item=>item.field.value).join("\n\f\n");
+  if (content.length>2000000) return say("文字が多すぎます。内容を短くしてください。");
+  textURL=URL.createObjectURL(new Blob(["\uFEFF",content],{type:"text/plain;charset=utf-8"}));
+  const link=document.createElement("a");
+  link.href=textURL;
+  link.download="校正結果.txt";
+  link.click();
+};
 function clearResult() {
+  discardText();
   if ($("download").hasAttribute("href")) URL.revokeObjectURL($("download").href);
   $("download").removeAttribute("href");
   $("result").hidden = true;
@@ -48,6 +43,7 @@ function select(files) {
   if (busy) return;
   clearResult();
   clearReview();
+  $("readStates").textContent="";
   $("work").hidden = true;
   file = null;
   if (files.length !== 1 || !files[0].size || files[0].size > 50 * 1024 ** 2)
@@ -81,11 +77,18 @@ async function convert() {
   $("choose").disabled = $("work").inert = true;
   clearResult();
   clearReview();
+  $("readStates").textContent="";
   const ocr = $("ocr").checked;
   controller = new AbortController();
   const {signal} = controller;
   $("cancel").hidden = !ocr;
   say("PDFを読み込んでいます…");
+  const progress=new Map();
+  let current;
+  function record(label) {
+    if (current!=null) progress.set(current,label);
+    $("readStates").textContent=Array.from(progress,([n,state])=>n+"頁 "+state).join(" ／ ");
+  }
   let task, problem = "プログラムを読み込めません。通信を確認して再度お試しください。";
   try {
     const [lib, Zip] = await Promise.all([engine(),zipEngine()]);
@@ -99,6 +102,8 @@ async function convert() {
     let numbers;
     try { numbers = parsePages(range, pdf.numPages, ocr ? 10 : 100); }
     catch (e) { say("全" + pdf.numPages + "ページ。" + e.message); return; }
+    for (const n of numbers) progress.set(n,"未検査");
+    record();
     let recognize;
     if (ocr) {
       problem = "OCRを準備できません。通信環境を確認し、新しいブラウザーで再度お試しください。";
@@ -110,6 +115,7 @@ async function convert() {
     const pages = [], images = [];
     let bytes = 0, chars = 0, count = 0;
     for (const n of numbers) {
+      current=n;
       problem = n + "ページ目の変換に失敗しました。ページ指定を変更してお試しください。";
       signal.throwIfAborted();
       say((ocr ? "文字を読み取り中 " : "変換中 ") + ((ocr ? drafts.length : pages.length) + 1) + " / " + numbers.length);
@@ -119,11 +125,19 @@ async function convert() {
           const image = await snapshot(page,true);
           bytes += image.jpeg.length;
           if (bytes > 80 * 1024 ** 2) throw Error();
-          const text = await recognize(image.jpeg);
-          addDraft(n,image,text);
+          const tsv=await recognize(image.jpeg,"layout");
+          signal.throwIfAborted();
+          const spans=parseTsv(tsv,{width:image.width,height:image.height,page:n});
+          const item=correctionPanel(n,image,spans);
+          drafts.push(item);
+          $("drafts").append(item.article);
+          record("画像OCR済み");
+          current=null;
           continue;
         }
         const text = visual ? [] : lines((await page.getTextContent()).items);
+        record(visual?"未検査（画像保存）":"文字層のみ");
+        current=null;
         if (text.length) {
           count += text.length;
           chars += text.reduce((sum,line) => sum + line.length,0);
@@ -148,6 +162,7 @@ async function convert() {
     }
   } catch {
     clearReview();
+    record(signal.aborted?"未検査（中止）":"読取失敗");
     say(signal.aborted ? "読み取りを中止しました。" : problem);
   } finally {
     controller.abort();
@@ -160,6 +175,7 @@ async function convert() {
 async function saveWord(Zip,pages,images,visual) {
   const blob = await build(new Zip(),pages).generateAsync({type:"blob",
     mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+  if (!file) return;
   $("download").download = safeBase(file.name) + ".docx";
   $("download").href = URL.createObjectURL(blob);
   $("summary").textContent = "変換元 " + pages.length + "ページのうち、文字 " + (pages.length-images.length) +
@@ -209,6 +225,7 @@ $("choose").onclick = () => $("file").click();
 $("file").onchange = e => { select(e.target.files); e.target.value = ""; };
 $("work").oninput = () => {
   clearReview();
+  $("readStates").textContent="";
   clearResult();
   $("ocrOptions").hidden = !$("ocr").checked;
   $("convert").textContent = $("ocr").checked ? "文字を読み取る" : "Wordに変換";
@@ -218,3 +235,10 @@ $("convert").onclick = convert;
 window.ondragover = e => e.preventDefault();
 window.ondrop = e => { e.preventDefault(); select(e.dataTransfer.files); };
 ToolboxTransfer.receive("docx",select);
+
+window.addEventListener("pagehide",()=>{
+  controller?.abort();
+  file=null;
+  clearResult();
+  clearReview();
+});

@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="../shared.css">
 <link rel="stylesheet" href="../editor/style.css">
 <script defer src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI"></script>
+<link rel="stylesheet" href="./camera.css">
 <script src="../transfer.js"></script>
 </head>
 <body data-tool="photos">
@@ -36,10 +37,16 @@
   <h2><span class="step">01</span>画像を追加</h2>
   <div class="drop" id="drop">
     <input hidden type="file" id="file" multiple accept="image/png,image/jpeg,.jpg,.jpeg,.png">
-    <button class="primary" id="choose" disabled>画像を追加</button>
+    <input hidden type="file" id="camera" accept="image/*" capture="environment">
+    <div class="row">
+      <button class="primary" id="capture" disabled>撮影して追加</button>
+      <button id="choose" disabled>画像を選ぶ</button>
+    </div>
+    <label><input id="askAdjust" type="checkbox">選んだ画像も追加前に1枚ずつ補正</label>
     <p>または、ここにドラッグ＆ドロップ</p>
   </div>
-  <p class="privacy-note">合計50枚・80 MiBまで。1枚1600万画素まで。白背景のJPEGに変換し、長辺は最大3000pxに調整します。 ファイルは送信しません。初回は通信が必要です。道具一覧でオフライン用に保存できます。</p>
+  <p class="privacy-note">撮影後に傾きや色を確認できます。カメラが使えない場合は「画像を選ぶ」からJPEGかPNGを選んでください。</p>
+  <p class="privacy-note">合計50枚・80 MiBまで。1枚2500万画素まで。白背景のJPEGに変換し、長辺は最大3000pxに調整します。 ファイルは送信しません。初回は通信が必要です。道具一覧でオフライン用に保存できます。</p>
 </section>
 <p id="status" role="status" tabindex="-1">準備中…</p>
 <div id="work" hidden>
@@ -71,6 +78,39 @@
   </section>
 </div>
 </main>
+<dialog id="adjustPhoto" aria-labelledby="photoHeading">
+  <h2 id="photoHeading">追加する写真を確認</h2>
+  <form id="photoOptions">
+    <canvas id="photoPreview" aria-label="追加する画像の仕上がり"></canvas>
+    <div class="row">
+      <button type="button" id="autoPhoto">自動調整</button>
+      <button type="button" id="resetPhoto">元に戻す</button>
+      <label><input id="photoBefore" type="checkbox">原稿を見る</label>
+    </div>
+    <fieldset>
+      <legend>傾き・枠の位置（左上0%、右下100%）</legend>
+      <label>傾き（度） <input required type="number" name="angle" min="-5" max="5" step=".25"></label>
+      <label>左 <input required type="number" name="left" min="0" max="99" step=".1"></label>
+      <label>上 <input required type="number" name="top" min="0" max="99" step=".1"></label>
+      <label>右 <input required type="number" name="right" min="1" max="100" step=".1"></label>
+      <label>下 <input required type="number" name="bottom" min="1" max="100" step=".1"></label>
+    </fieldset>
+    <fieldset>
+      <legend>色</legend>
+      <label><input type="radio" name="tone" value="color" checked>カラー</label>
+      <label><input type="radio" name="tone" value="gray">グレー</label>
+      <label><input type="radio" name="tone" value="bw">白黒</label>
+      <label>白黒の境目 <input type="range" name="threshold" value="160" min="60" max="230"></label>
+      <label>紙の影を軽減 <input type="range" name="shadow" value="0" min="0" max="100"></label>
+    </fieldset>
+    <p id="photoNotice" role="status"></p>
+    <p class="muted">枠の外や薄い文字が消えていないか確認してください。</p>
+    <div class="row">
+      <button id="addPhoto" type="submit" class="primary">この仕上がりで追加</button>
+      <button type="button" id="cancelPhoto">今回の追加を中止</button>
+    </div>
+  </form>
+</dialog>
 <footer class="credit">© 2026 まなびたね</footer>
 <script type="module" src="../editor/app.mjs"></script>
 </body>

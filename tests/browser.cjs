@@ -9,6 +9,9 @@ const JSZip = require("jszip");
 const versions = require("../package.json").devDependencies;
 
 const root = path.resolve(__dirname, "..");
+const release={};
+require("node:vm").runInNewContext(require("node:fs").readFileSync(path.join(root,"offline-assets.js"),"utf8"),{self:release});
+const runtime=new Set([...release.release.files.map(([url])=>url),"sw.js","offline-assets.js"]);
 const results = path.join(root, "test-results");
 const types = {
   ".png":"image/png", ".webmanifest":"application/manifest+json",
@@ -19,7 +22,7 @@ const types = {
 // Use the same subdirectory as Pages. Only serve the application's static assets.
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
-  if (!/^\/pdf\/(?:image\/|merge\/|word\/|pages\/|tools\/|print\/|excel\/|mark\/|editor\/|docx\/|photos\/|assets\/)?[a-zA-Z0-9_.-]*$/.test(url.pathname)) {
+  if (!/^\/pdf\/(?:image\/|merge\/|word\/|pages\/|tools\/|print\/|scan\/|individual\/|compare\/|batch\/|worksheet\/|excel\/|mark\/|editor\/|docx\/|photos\/|assets\/)?[a-zA-Z0-9_.-]*$/.test(url.pathname)) {
     return res.writeHead(404).end();
   }
   const file = url.pathname.slice(5) + (url.pathname.endsWith("/") ? "index.html" : "");
@@ -465,6 +468,8 @@ async function checkMark(page) {
   await page.locator("#nextPage").click();
   await page.locator("#prev:enabled").click();
   await page.locator("#make").click();
+  await page.locator("#confirmProof:enabled").click();
+  await page.locator("#confirmProof:enabled").click();
   const bytes=await download(page,page.locator("#download"),"黒塗り済み.pdf");
   const out=await PDFDocument.load(bytes);
   assert.equal(out.getPageCount(),2);
@@ -599,11 +604,24 @@ async function smoke(engine) {
     console.log(engine.name());
     async function setup(options, live = false) {
       const context = await browser.newContext({ acceptDownloads: true, serviceWorkers: "block", ...options });
+      // Include popup tabs. Static requests must not carry document identifiers.
+      const canaries=["PROOF_SECRET","AUTHOR_NOT_SHOWN","SUBJECT_NOT_SHOWN",
+        "fixture@example.test","見本35","合成個票.pdf","名簿.csv","Sample Student"];
+      context.on("request",req=>{
+        if(!/^https?:/.test(req.url())) return;
+        const details=JSON.stringify([req.url(),req.headers()]).toLowerCase();
+        if(req.postDataBuffer()!==null || canaries.some(value=>
+          [value,encodeURIComponent(value)].some(v=>details.includes(v.toLowerCase()))))
+          errors.push("Unexpected request body or document identifier");
+      });
       await context.route(/^https?:/, route => {
         const request = route.request();
         const url = request.url();
         if (request.method() === "GET") {
-          if (url.startsWith(home)) return route.continue();
+          if (url.startsWith(home)) {
+            const name=url.slice(home.length).split("#")[0];
+            if (runtime.has(name.endsWith("/") || !name ? name+"index.html" : name)) return route.continue();
+          }
           if (live && url.startsWith("https://cdn.jsdelivr.net/npm/pdfjs-dist@" + versions["pdfjs-dist"] + "/")) {
             if (url.includes("/cmaps/")) console.log("CDN CMap requested");
             return route.continue();
@@ -619,9 +637,10 @@ async function smoke(engine) {
             headers: { "Access-Control-Allow-Origin": "*" }
           });
         }
-        errors.push(request.method() + " " + url);
+        errors.push(request.method() + " outside the static release list");
         return route.abort();
       });
+      await context.routeWebSocket(/.*/, socket=>{ errors.push("WebSocket"); socket.close(); });
       await context.exposeFunction("recordViolation", directive => errors.push("CSP " + directive));
       await context.addInitScript(() => {
         document.addEventListener("securitypolicyviolation", event => window.recordViolation(location.pathname + " " + event.effectiveDirective + " " + event.blockedURI.split("?")[0]));
@@ -651,7 +670,7 @@ async function smoke(engine) {
       await touch.exposeFunction("countTap", () => { touches++; });
       await touch.addInitScript(() => document.addEventListener("touchstart", () => window.countTap()));
       await touch.goto(home);
-      for (const tool of ["image","merge","word","pages","photos","docx","print","mark","excel"]) {
+      for (const tool of ["image","merge","word","pages","photos","docx","print","mark","scan","individual","compare","batch","worksheet","excel"]) {
         await touch.locator('a[href="./' + tool + '/"]').first().tap();
         await touch.waitForURL(home + tool + "/");
         assert.ok(await touch.evaluate(() => document.documentElement.scrollWidth <=
@@ -667,13 +686,24 @@ async function smoke(engine) {
     await page.goto(home);
     await layout(page, "home");
     assert.deepEqual(errors, []);
-    for (const [tool, verify] of Object.entries({ image: checkImages, merge: checkMerge, word: checkWord, pages: checkPages, photos: checkPhotos, docx: checkDocx, print: checkPrint, mark: checkMark, excel: checkExcel })) {
+    for (const [tool, verify] of Object.entries({ image: checkImages, merge: checkMerge, word: checkWord, pages: checkPages, photos: checkPhotos, docx: checkDocx, print: checkPrint, mark: checkMark, scan: require("./scan.cjs"), individual: require("./individual.cjs"), compare: require("./compare.cjs"), batch: require("./batch.cjs"), worksheet: require("./worksheet.cjs"), excel: checkExcel })) {
       await page.locator('a[href="./' + tool + '/"]').first().click();
       await page.waitForURL(home + tool + "/");
       await layout(page, tool);
       assert.deepEqual(errors, []);
       await verify(page);
+      if (tool==="mark") { await page.goto(home+"mark/"); await require("./score.cjs")(page); }
+      if (tool==="mark") { await page.goto(home+"mark/"); await require("./stamps.cjs")(page); }
+      if (tool==="word") { await page.goto(home+"word/"); await require("./word.cjs")(page); }
+      if (tool==="individual") { await page.goto(home+"individual/"); await require("./match.cjs")(page); }
+      if (tool==="mark") { await page.goto(home+"mark/"); await require("./preflight.cjs")(page); }
+      if (tool==="mark") { await page.goto(home+"mark/"); await require("./pen.cjs")(page); }
+      if (tool==="photos") { await page.goto(home+"photos/"); await require("./camera.cjs")(page); }
+      if (tool==="individual") { await page.goto(home+"individual/"); await require("./cancel.cjs")(page); }
+      if (tool==="mark") { await page.goto(home+"mark/"); await require("./proof.cjs")(page); }
+      if (tool==="print") { await page.goto(home+"print/"); await require("./target.cjs")(page); }
       if (tool === "docx") { await checkOCR(page); await verticalScan(page); }
+      if (tool==="docx") { await page.goto(home+"docx/"); await require("./layout.cjs")(page); }
       if (tool === "image") await checkPassword(page);
       if (tool === "merge") await checkOffline(page);
       await page.locator('header a[href="../"]').first().click();
@@ -681,8 +711,12 @@ async function smoke(engine) {
       assert.deepEqual(errors, []);
       console.log(tool + " passed");
     }
+    await page.goto(home+"scan/");
+    await require("./guide.cjs")(page);
+    await require("./double.cjs")(page,home);
+    assert.deepEqual(errors, []);
     if (engine===chromium) {
-      const app=await setup({serviceWorkers:"allow"});
+      let app=await setup({serviceWorkers:"allow"});
       await app.goto(home);
       await app.locator("#prepare").click();
       await app.getByText(/オフライン用の保存が完了しました/).waitFor({timeout:60000});
@@ -695,16 +729,45 @@ async function smoke(engine) {
       const saved=()=>app.evaluate(async ()=>(await (await caches.open((await caches.keys())[0])).keys()).map(r=>r.url).sort());
       const before=await saved();
       assert.ok(before.length>50 && before.every(url=>!url.includes("?")));
+      await app.close();
+      app=await ctx.newPage();
+      app.on("pageerror",()=>errors.push("offline error"));
+      await app.goto(home);
       await app.reload();
-      for (const tool of ["image","merge","word","pages","photos","print","mark","excel","docx"]) {
+      for (const tool of ["image","merge","word","pages","photos","print","mark","scan","individual","compare","batch","worksheet","excel","docx"]) {
         await app.goto(home+tool+"/");
         await app.locator("h1").waitFor();
         await app.locator("#choose:enabled").waitFor();
         if (tool==="word") await checkWord(app);
+        if (tool==="scan") await require("./scan.cjs")(app);
+        if (tool==="worksheet") await require("./worksheet.cjs")(app);
+        if (tool==="batch") await require("./batch.cjs")(app);
+        if (tool==="compare") await require("./compare.cjs")(app);
+        if (tool==="photos") await require("./camera.cjs")(app);
+        if (tool==="mark") await require("./preflight.cjs")(app);
+        if (tool==="individual") {
+          await require("./match.cjs")(app);
+          await app.goto(home+"individual/");
+        }
+        if (tool==="individual") await require("./individual.cjs")(app,false);
       }
       await checkDocx(app);
       await checkOCR(app);
       assert.deepEqual(await saved(),before);
+      // Check the body of every cached asset, not just its URL.
+      assert.ok(await app.evaluate(async entries=>{
+        const cache=await caches.open((await caches.keys())[0]);
+        for (const [url,expected] of entries) {
+          const response=await cache.match(url);
+          if(!response) return false;
+          const sum=new Uint8Array(await crypto.subtle.digest("SHA-256",await response.arrayBuffer()));
+          if ("sha256-"+btoa(String.fromCharCode(...sum))!==expected) return false;
+        }
+        return true;
+      },Array.from(release.release.files,([name,sum])=>[new URL(name,home).href,sum])));
+      assert.equal(await app.evaluate(()=>localStorage.length+sessionStorage.length),0);
+      assert.deepEqual(await app.evaluate(async()=>indexedDB.databases()),[]);
+      assert.deepEqual(before,Array.from(release.release.files,([name])=>new URL(name,home).href).sort());
       assert.deepEqual(errors,[]);
       console.log("Offline Japanese PDF, OCR, DOCX and static-only cache passed");
       await ctx.close();

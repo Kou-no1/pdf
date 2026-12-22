@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="文字・赤丸・矢印・蛍光ペンを追加。隠したい部分は黒塗りにできます。">
+<meta name="description" content="手書き・四角・文字・赤丸・矢印・蛍光ペンを追加。隠したい部分は黒塗りにできます。">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/ https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js 'wasm-unsafe-eval'; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' blob: data:; font-src 'self' blob: data: https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/standard_fonts/; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>書き込み・黒塗り | PDF道具箱</title>
 <link rel="icon" href="../assets/seed.svg">
@@ -12,6 +12,9 @@
 <link rel="stylesheet" href="../editor/style.css">
 <script defer src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI"></script>
 <link rel="stylesheet" href="../tools/style.css">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./check.css">
+<link rel="stylesheet" href="./score.css">
 <script src="../transfer.js"></script>
 </head>
 <body data-tool="mark">
@@ -29,7 +32,7 @@
   <img src="../assets/mark.svg" width="120" height="96" alt="">
   <div>
     <div class="title-row"><h1>書き込み・黒塗り</h1><span class="badge">端末内で処理</span></div>
-    <p>文字・赤丸・矢印・蛍光ペンを追加。隠したい部分は黒塗りにできます。</p>
+    <p>手書き・四角・文字・赤丸・矢印・蛍光ペンを追加。隠したい部分は黒塗りにできます。</p>
   </div>
 </div>
 <noscript>JavaScriptを有効にしてください。</noscript>
@@ -47,25 +50,146 @@
 <section class="panel" id="work" hidden>
 <h2 tabindex="-1" id="settings"><span class="step">02</span>ページに書き込む</h2>
 <fieldset id="palette"><legend>書き込む内容</legend>
-  <label><input type="radio" name="pen" value="pan">表示を移動</label>
-  <label><input type="radio" name="pen" value="circle" checked>赤丸</label>
-  <label><input type="radio" name="pen" value="arrow">矢印</label>
-  <label><input type="radio" name="pen" value="highlight">蛍光ペン</label>
-  <label><input type="radio" name="pen" value="text">文字</label>
-  <label><input type="radio" name="pen" value="black">黒塗り</label>
+  <label><input data-view type="radio" name="pen" value="pan">表示を移動</label>
+  <label><input data-view type="radio" name="pen" value="circle" checked>赤丸</label>
+  <label><input data-view type="radio" name="pen" value="arrow">矢印</label>
+  <label><input data-view type="radio" name="pen" value="highlight">蛍光ペン</label>
+  <label><input data-view type="radio" name="pen" value="text">文字</label>
+  <label><input data-view type="radio" name="pen" value="ink">手書き</label>
+  <label><input data-view type="radio" name="pen" value="rect">四角</label>
+  <label><input data-view type="radio" name="pen" value="stamp">確認印・サイン</label>
+  <label><input data-view type="radio" name="pen" value="select">選択・移動</label>
+  <label><input data-view type="radio" name="pen" value="eraser">消しゴム</label>
+  <label><input data-view type="radio" name="pen" value="black">黒塗り</label>
 </fieldset>
+<div id="stampPanel" hidden data-view>
+  <fieldset><legend>紙面に置く印</legend>
+    <label><input type="radio" name="stampKind" value="確認" checked>確認</label>
+    <label><input type="radio" name="stampKind" value="見ました">見ました</label>
+    <label><input type="radio" name="stampKind" value="再提出">再提出</label>
+    <label><input type="radio" name="stampKind" value="date">日付</label>
+    <label><input type="radio" name="stampKind" value="sign">手書きサイン</label>
+  </fieldset>
+  <div class="row" id="datePanel" hidden>
+    <label>印の日付 <input type="date" id="stampDate" autocomplete="off"></label>
+    <button id="stampToday">今日に戻す</button>
+  </div>
+  <div id="signPanel" hidden>
+    <p id="signTip">枠の中に描いてください。キーボードでは矢印で移動、スペースで線の開始・確定、Escで線を取り消します。</p>
+    <canvas width="720" height="240" id="signPad" tabindex="0" aria-label="サインを描く" aria-describedby="signTip"></canvas>
+    <button id="clearSign">サイン欄を空にする</button>
+    <p role="status" id="signState"></p>
+  </div>
+  <div class="row">
+    <label>印の幅 <input type="number" min="18" max="240" value="60" id="stampSize" step="any"> pt</label>
+    <button id="placeStamp">中央に置く</button>
+  </div>
+  <p role="status" id="stampError"></p>
+  <p class="privacy-note">印とサインは紙面に描かれます。本人認証や改ざんの検証は行いません。サイン欄はページや道具の切り替えで消えます。</p>
+</div>
+<fieldset id="strokeOptions" hidden data-view>
+  <legend>手書き・四角の設定</legend>
+  <label><input type="radio" name="color" value="#df1832" checked>赤</label>
+  <label><input type="radio" name="color" value="#155bc4">青</label>
+  <label><input type="radio" name="color" value="#161d23">黒</label>
+  <label>太さ <input id="penWidth" type="number" min="1" max="12" value="2"> pt</label>
+  <p>黒ペンも下の文字を隠す用途には使えません。隠す部分には「黒塗り」をお使いください。</p>
+</fieldset>
+<div id="editTool" hidden>
+  <div class="row" id="annotations" aria-label="注釈一覧"></div>
+  <div class="row" id="editStamp" hidden>
+    <label>印の幅 <input type="number" min="18" max="240" step="any" id="editStampSize"> pt</label>
+    <button id="resizeStamp">印の大きさを変更</button>
+  </div>
+  <div id="rectSize" hidden class="row">
+    <label>幅 <input id="rectW" min="0.1" type="number" step="any">pt</label>
+    <label>高さ <input id="rectH" min="0.1" type="number" step="any">pt</label>
+    <button id="resizeRect">大きさを変更</button>
+  </div>
+  <button id="removeMark" disabled>選んだ注釈を消す</button>
+</div>
 <div id="writing" hidden class="row">
   <label>書き込む文字 <input id="caption" maxlength="100" autocomplete="off" spellcheck="false"></label>
   <label>大きさ <input id="size" type="number" min="8" max="96" value="18"> pt</label>
 </div>
 <p id="hint"></p>
+<div id="blackTool" hidden>
+  <label>新しい黒枠の余裕 <input type="number" id="margin" value="0" step="0.1" min="0" max="5"> mm（0〜5）</label>
+  <details>
+    <summary>数値で指定する</summary>
+    <p>ページ左上を起点に、ページ全体に対する割合を指定します。</p>
+    <div class="row">
+      <label>左 <input id="leftEdge" type="number" min="0" max="100" step="0.1" value="10">%</label>
+      <label>上 <input id="topEdge" type="number" min="0" max="100" step="0.1" value="10">%</label>
+      <label>右 <input id="rightEdge" type="number" min="0" max="100" step="0.1" value="50">%</label>
+      <label>下 <input id="bottomEdge" type="number" min="0" max="100" step="0.1" value="20">%</label>
+      <button id="addMask">この範囲を黒塗り</button>
+    </div>
+  </details>
+</div>
 <div class="row"><button id="undo">元に戻す</button><button id="redo">やり直す</button><span id="count"></span></div>
 <div class="row"><button id="prev">前へ</button><strong id="position"></strong><button id="nextPage">次へ</button>
-<label><input type="checkbox" id="zoom">拡大表示</label></div>
+<label><input type="checkbox" data-view id="zoom">拡大表示</label></div>
 <p class="privacy-note">拡大中は「表示を移動」で原稿を動かし、書き込む道具を選び直してください。</p>
-<div class="viewport" tabindex="0"><canvas id="canvas" aria-label="書き込み用のページ"></canvas></div>
+<div class="viewport" tabindex="0"><canvas tabindex="0" id="canvas" aria-label="書き込み用のページ"></canvas></div>
+<section id="copyControls" hidden>
+  <h3>黒枠を調整・ほかのページにも適用</h3>
+  <p>このページの黒枠を選び、位置を確かめてから複製できます。</p>
+  <div class="row" id="maskList"></div>
+  <div class="row">
+    <button id="adjustMask">選んだ黒枠を調整</button>
+    <button id="removeMask" class="danger">選んだ黒枠を削除</button>
+  </div>
+  <div id="adjustOptions" hidden>
+    <div class="row">
+      <label>左 <input id="adjustLeft" type="number" min="0" max="100" step="any">%</label>
+      <label>上 <input id="adjustTop" type="number" min="0" max="100" step="any">%</label>
+      <label>右 <input id="adjustRight" type="number" min="0" max="100" step="any">%</label>
+      <label>下 <input id="adjustBottom" type="number" min="0" max="100" step="any">%</label>
+      <button id="updateMask">黒枠の位置を変更</button>
+    </div>
+    <p id="maskError" role="status"></p>
+  </div>
+  <fieldset id="copyOptions"><legend>対象ページ</legend>
+    <label><input type="radio" name="copyMode" value="all" checked>すべて</label>
+    <label><input type="radio" name="copyMode" value="odd">奇数</label>
+    <label><input type="radio" name="copyMode" value="even">偶数</label>
+    <label><input type="radio" name="copyMode" value="range">範囲指定</label>
+    <label>範囲 <input id="copyRange" placeholder="2-4, 6" autocomplete="off"></label>
+    <p>元のページと、サイズ・向きが異なるページには複製しません。</p>
+  </fieldset>
+  <button id="previewCopies">複製先を確認</button>
+  <div id="copyPreview" hidden>
+    <p role="status" id="copyInfo" class="note"></p>
+    <p>同じ用紙でも印刷位置がずれることがあります。青い枠内が追加する黒塗りです。</p>
+    <div id="copyImages"></div>
+    <div class="row">
+      <button id="beforeCopies">前の複製先</button><button id="afterCopies">次の複製先</button>
+      <button id="applyCopies">確認した全ページに複製</button>
+    </div>
+  </div>
+</section>
+<div id="copyHistory" hidden>
+  <p>複製した枠を、後から変更したものも含めて取り消します。</p>
+  <div class="row" id="batches"></div>
+</div>
+<p id="noMask" class="notice" role="status" hidden>最後の黒枠を削除しました。このままでは情報は隠れません。</p>
 <p class="notice">黒塗りは隠す範囲より少し広く指定してください。蛍光ペンでは隠せません。全ページを新しい画像にするため、文字検索・リンク・署名は失われます。保存後、全ページを確認してから共有してください。</p>
 <button class="primary" id="make">書き込んだPDFを作成</button>
+</section>
+<section class="panel" id="proof" hidden>
+  <h2 id="proofTitle" tabindex="-1"><span class="step">03</span>保存前に全ページを確認</h2>
+  <p>作成したPDFです。黒枠のないページも含め、隠し忘れや文字のはみ出しをご確認ください。元のファイルは残ります。</p>
+  <div class="row">
+    <button id="proofPrev">前の結果</button><button id="proofNext">次の結果</button>
+    <label><input type="checkbox" id="proofZoom">拡大表示</label>
+  </div>
+  <p id="proofState" role="status"></p>
+  <div class="viewport" tabindex="0"><canvas id="proofCanvas" aria-label="保存するPDFの表示"></canvas></div>
+  <div class="row">
+    <button id="editProof">修正に戻る</button>
+    <button id="confirmProof" class="primary" disabled>このページの結果を確認</button>
+  </div>
 </section>
 <section class="panel" id="result" hidden>
   <h2>作成結果</h2>

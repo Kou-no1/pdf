@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="../editor/style.css">
 <script defer src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js" crossorigin="anonymous" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI"></script>
 <link rel="stylesheet" href="../tools/style.css">
+<link rel="stylesheet" href="./style.css">
 <script src="../transfer.js"></script>
 </head>
 <body data-tool="print">
@@ -57,7 +58,22 @@
   <label><input type="radio" name="quality" value="none" checked>圧縮しない</label>
   <label><input type="radio" name="quality" value="normal">標準（150 dpi目安）</label>
   <label><input type="radio" name="quality" value="small">小さく（96 dpi目安）</label>
-  <p class="muted">圧縮すると各ページをJPEG画像にします。文字の検索・選択はできなくなります。元のPDFより大きくなる場合もあります。</p>
+  <label><input type="radio" name="quality" value="target">容量を指定</label>
+  <p class="muted">画像圧縮すると各ページをJPEG画像にします。文字の検索・選択はできなくなります。元のPDFより大きくなる場合もあります。</p>
+</fieldset>
+<fieldset id="targetOptions" hidden>
+  <legend>目標の容量</legend>
+  <label><input type="radio" name="limit" value="1">1 MB</label>
+  <label><input type="radio" name="limit" value="2" checked>2 MB</label>
+  <label><input type="radio" name="limit" value="5">5 MB</label>
+  <label><input type="radio" name="limit" value="10">10 MB</label>
+  <label><input type="radio" name="limit" value="custom">手入力</label>
+  <div class="row" id="customRow" hidden>
+    <label>目標 <input id="targetMB" type="number" min="0.1" max="50" step="0.1" value="2" required> MB</label>
+    <span>0.1〜50 MB、0.1刻み</span>
+  </div>
+  <p class="muted">1 MB は 1,000,000 バイトです。面付けや番号付きは圧縮なしで試し、必要な場合だけ画像圧縮します。</p>
+  <label id="rebuildRow" hidden><input type="checkbox" id="rebuild">元のPDFが目標以内でも画像PDFを作成する</label>
 </fieldset>
 <div class="row">
   <label><input type="checkbox" id="numbers">用紙の下中央にページ番号</label>
@@ -70,6 +86,18 @@
 <section class="panel" id="result" hidden>
   <h2>作成結果</h2>
   <p id="summary"></p>
+  <div id="proof" hidden>
+    <p id="verdict"></p>
+    <details><summary>試した容量を見る</summary><div id="attempts"></div></details>
+    <div class="row">
+      <button id="backSheet">前の用紙</button>
+      <button id="nextSheet">次の用紙</button>
+      <label><input id="original" type="checkbox">元の原稿と比べる</label>
+      <label><input id="enlarge" type="checkbox">拡大</label>
+    </div>
+    <p id="position" role="status"></p>
+    <div class="viewport" id="proofView" tabindex="0" aria-label="用紙のプレビュー"></div>
+  </div>
   <a class="primary" id="download">PDFを保存</a>
   <div id="next"></div>
 </section>

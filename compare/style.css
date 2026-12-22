@@ -1,0 +1,17 @@
+.pair {display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.pair>div {min-width:0}
+#viewer.single {grid-template-columns:minmax(0,1fr)}
+#viewer canvas {width:100%;max-width:none}
+#viewer.zoom canvas {width:auto;min-width:150%}
+#viewer .viewport {max-height:58vh;overscroll-behavior:contain}
+.viewport:focus-visible {outline:3px solid var(--focus)}
+.consent,.row label {display:inline-block;padding:8px 0;min-height:44px}
+#feedback {display:flex;flex-wrap:wrap;align-items:center;gap:6px;position:sticky;top:0;background:var(--bg);z-index:1}
+#feedback:has(#cancel[hidden]) {position:static}
+#summary {scroll-margin-top:85px}
+@media(max-width:670px) {
+  .pair {grid-template-columns:minmax(0,1fr)}
+  #viewer .viewport {max-height:31vh}
+  #viewer.single .viewport {max-height:60vh}
+  .drop {padding:15px 8px}
+}
